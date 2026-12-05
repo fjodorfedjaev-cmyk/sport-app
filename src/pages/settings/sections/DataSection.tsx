@@ -1,0 +1,94 @@
+import { useState } from 'react'
+import { LuDownload, LuTrash2 } from 'react-icons/lu'
+import { navigate } from '@/app/router'
+import { useAccount } from '@/app/providers/AuthProvider'
+import { Button, Card, InlineAlert, Modal, TextField, useToast } from '@/components/ui'
+import { errorMessage } from '@/lib/errors'
+import { deleteMyAccount } from '@/services/account.service'
+import { removeAvatar } from '@/services/avatar.service'
+
+const CONFIRM_WORD = 'УДАЛИТЬ'
+
+export function DataSection() {
+  const { email, profile, settings, access, signOut } = useAccount()
+  const toast = useToast()
+  const [open, setOpen] = useState(false)
+  const [word, setWord] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const exportData = () => {
+    const payload = {
+      exported_at: new Date().toISOString(),
+      app: 'Ур. Бога',
+      account: { email, role: access?.role },
+      profile: { ...profile, avatar_path: undefined },
+      settings,
+    }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `ur-boga-data-${new Date().toISOString().slice(0, 10)}.json`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+    toast.show('Файл с данными скачан')
+  }
+
+  const remove = async () => {
+    setError(null)
+    setBusy(true)
+    try {
+      await removeAvatar(profile.avatar_path).catch(() => undefined)
+      await deleteMyAccount()
+      await signOut('local').catch(() => undefined)
+      navigate('/login', { replace: true })
+      toast.show('Аккаунт и все данные удалены')
+    } catch (err) {
+      setError(errorMessage(err))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="form-stack">
+      <Card title="Скачать мои данные" icon={<LuDownload size={16} />}>
+        <p className="muted card-text">Файл JSON с профилем и настройками. Когда появятся тренировки и замеры, они тоже попадут в выгрузку.</p>
+        <Button variant="secondary" onClick={exportData} icon={<LuDownload size={16} />}>
+          Скачать
+        </Button>
+      </Card>
+
+      <Card title="Удалить аккаунт" icon={<LuTrash2 size={16} />} className="danger-zone">
+        <p className="muted card-text">Аккаунт и все связанные данные будут удалены без возможности восстановления.</p>
+        <Button variant="danger" onClick={() => setOpen(true)}>
+          Удалить аккаунт
+        </Button>
+      </Card>
+
+      <Modal
+        open={open}
+        onClose={() => !busy && setOpen(false)}
+        title="Удалить аккаунт?"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setOpen(false)} disabled={busy}>
+              Отмена
+            </Button>
+            <Button variant="danger" onClick={remove} loading={busy} disabled={word !== CONFIRM_WORD}>
+              Удалить навсегда
+            </Button>
+          </>
+        }
+      >
+        <div className="form-stack">
+          <p className="muted">Это действие нельзя отменить. Чтобы подтвердить, введите слово {CONFIRM_WORD}.</p>
+          {error && <InlineAlert>{error}</InlineAlert>}
+          <TextField label="Подтверждение" value={word} onChange={(e) => setWord(e.target.value.toUpperCase())} autoComplete="off" />
+        </div>
+      </Modal>
+    </div>
+  )
+}
