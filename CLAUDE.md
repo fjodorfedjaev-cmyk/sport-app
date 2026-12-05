@@ -1,0 +1,44 @@
+# CLAUDE.md — правила проекта «Ур. Бога»
+
+Личный трекер спортивного прогресса для Фёдора и нескольких друзей (приватные аккаунты, вход по приглашению).
+
+## Как общаться с владельцем
+- Объясняй простыми словами, по шагам, на русском. Минимум терминов, больше практики.
+- Если задаёшь вопросы — каждый отдельным пунктом с полным текстом вопроса.
+- **Не переходи к следующему этапу без отдельного указания.**
+- В конце каждой задачи — короткий отчёт: что сделано, какие таблицы/миграции, что с безопасностью, нерешённые проблемы. Фёдор вставит его в чат для следующего шага.
+
+## Стек и команды
+React 19 + TypeScript + Vite · Supabase (Auth, Postgres, Storage) · GitHub Pages.
+```
+npm install · npm run dev · npm run build · npm run typecheck
+```
+Push в `main` → GitHub Actions собирает и выкладывает на https://fjodorfedjaev-cmyk.github.io/sport-app/ (`base: '/sport-app/'`).
+
+Supabase-проект: **ur-boga**, id `zcnlpmklrtpubqfqhgwz`, регион eu-north-1, URL https://zcnlpmklrtpubqfqhgwz.supabase.co
+
+## Архитектура (соблюдать)
+- Слои: **интерфейс → `src/services/` → Supabase**. Страницы не обращаются к базе напрямую.
+- Маршруты — только в `src/app/routes.tsx` (поле `access`: guest/public/auth/admin). Свой роутер: `src/app/router.tsx`.
+- Пять вкладок — `src/app/navigation.ts`. Разделы с подвкладками — через `SectionTabsPage` (`components/layout/SectionTabs.tsx`): когда вкладка готова, передать ей `component`.
+- Карточки главной — независимые компоненты в реестре `src/features/dashboard/cards.tsx`; порядок/видимость — `user_settings.dashboard_cards`.
+- UI только из `src/components/ui` (Button, Card, поля, Modal, EmptyState, Badge…). Цвета/размеры только из `src/styles/tokens.css`.
+- Ошибки — через `toAppError()` (`src/lib/errors.ts`), тексты на русском.
+- В базе всегда метрические единицы; пересчёт в выбранные пользователем — `src/lib/units.ts`.
+
+## Дизайн
+Mobile-first, тёмная палитра: фон #101010, карточки #1C1C1C, границы #303030, акцент #22C55E, текст #F5F5F5 / #909090.
+Без градиентов, теней и декора. Крупные числа (`.num`, tabular-nums). Иконки — только Lucide (`react-icons/lu`).
+Нереализованное не должно выглядеть рабочим: метка `<SoonBadge/>`, никаких фальшивых кнопок и вымышленных цифр.
+Проверять: 360 px без горизонтальной прокрутки, планшет 768, компьютер 1280+.
+
+## База данных и безопасность (обязательно)
+- Любое изменение схемы — новая миграция в `supabase/migrations/<дата>_<имя>.sql`.
+- Новая таблица с личными данными — по шаблону `supabase/templates/personal_table.sql`:
+  `user_id → auth.users on delete cascade`, RLS, политики `user_id = (select auth.uid()) and (select private.is_active_user())`.
+- **Никаких политик, дающих админу доступ к спортивным данным других.** Админка видит только данные аккаунта.
+- Роли — таблица `user_roles`, меняются только функциями `admin_*` (security definer, сами проверяют `private.is_admin()`).
+- Регистрация — только по приглашению (триггер `private.handle_new_user` на `auth.users`). Не включать публичную регистрацию.
+- Секретные ключи (`service_role`, `sb_secret_…`) — никогда в коде, `.env` и репозитории. В браузере только publishable-ключ.
+- После изменений в базе — прогнать `supabase/tests/security_checks.sql` (все строки `ok = true`) и `get_advisors`.
+- Предупреждения advisors про SECURITY DEFINER у `check_invitation`, `create_invitation`, `admin_*`, `delete_my_account` — ожидаемые (функции вызываются из приложения и сами проверяют права). «RLS без политик» у `invitations` — намеренно (доступ только через функции).
