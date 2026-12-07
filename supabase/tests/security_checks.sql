@@ -15,6 +15,7 @@ declare
   ua uuid := gen_random_uuid();
   ub uuid := gen_random_uuid();
   n int; j jsonb; t text; ok boolean;
+  total_users int;
   r text[] := '{}';
 begin
   insert into public.invitations(token_hash, role, note) values (private.hash_token(tok_a),'admin','test');
@@ -53,6 +54,7 @@ begin
 
   select count(*) into n from public.profiles where id in (ua, ub);
   r := r || (case when n = 2 then 'OK' else 'FAIL' end || '|profiles auto-created on signup|' || n);
+  select count(*) into total_users from auth.users;
   select count(*) into n from public.user_settings where user_id in (ua, ub) and weight_unit='kg' and length_unit='cm' and distance_unit='km' and time_format='24h';
   r := r || (case when n = 2 then 'OK' else 'FAIL' end || '|default settings kg/cm/km/24h|' || n);
   t := (select role::text from public.user_roles where user_id = ua) || '/' || (select role::text from public.user_roles where user_id = ub);
@@ -135,7 +137,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', ua, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
   select count(*) into n from public.admin_list_users();
-  r := r || (case when n = 2 then 'OK' else 'FAIL' end || '|admin lists users (account data only)|rows=' || n);
+  r := r || (case when n = total_users then 'OK' else 'FAIL' end || '|admin lists users (account data only)|rows=' || n || ' of ' || total_users);
   select count(*) into n from public.profiles where id = ub;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot read B profile directly|rows=' || n);
   select count(*) into n from public.user_settings where user_id = ub;
