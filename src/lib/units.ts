@@ -30,3 +30,20 @@ export function weightToKg(value: number, unit: WeightUnit) {
 export function distanceFromKm(km: number, unit: DistanceUnit) {
   return unit === 'km' ? round(km, 2) : round(km / KM_PER_MI, 2)
 }
+export function distanceToKm(value: number, unit: DistanceUnit) {
+  return unit === 'km' ? value : value * KM_PER_MI
+}
+
+/** Метры (как в базе) → км или мили для показа. */
+export function distanceFromM(m: number, unit: DistanceUnit) {
+  return distanceFromKm(m / 1000, unit)
+}
+/** Введённые км или мили → метры для базы (до 0,1 м). */
+export function distanceToM(value: number, unit: DistanceUnit) {
+  return round(distanceToKm(value, unit) * 1000, 1)
+}
+
+/** Вес из базы для показа: до 0,1 кг/фунта, но 2,25 кг не превращается в 2,3. */
+export function weightForInput(kg: number, unit: WeightUnit) {
+  return unit === 'kg' ? round(kg, 2) : round(kg / KG_PER_LB, 1)
+}

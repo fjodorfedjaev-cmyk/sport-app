@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 // Простое оповещение «данные изменились»: сервисы сообщают после записи,
 // экраны и карточки главной сами перезагружают свои данные.
 
-export type DataTopic = 'weight' | 'measurements'
+export type DataTopic = 'weight' | 'measurements' | 'workouts' | 'exercises' | 'templates'
 
 const listeners = new Map<DataTopic, Set<() => void>>()
 

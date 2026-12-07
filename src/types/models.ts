@@ -116,3 +116,112 @@ export interface AdminUserRow {
   created_at: string
   last_sign_in_at: string | null
 }
+
+/* ---------- Тренировки (в базе всегда кг, метры и секунды) ---------- */
+
+export type ExerciseKind = 'strength' | 'cardio'
+/** weight_reps — вес × повторы, reps — только повторы, duration — время, cardio — время и дистанция */
+export type ExerciseTracking = 'weight_reps' | 'reps' | 'duration' | 'cardio'
+export type MuscleGroup = 'chest' | 'back' | 'legs' | 'shoulders' | 'arms' | 'core' | 'full_body'
+
+export interface Exercise {
+  id: string
+  /** null — системное упражнение */
+  user_id: string | null
+  name: string
+  kind: ExerciseKind
+  tracking: ExerciseTracking
+  muscle_group: MuscleGroup | null
+  is_archived: boolean
+}
+
+export interface ExerciseInput {
+  name: string
+  kind: ExerciseKind
+  tracking: ExerciseTracking
+  muscle_group: MuscleGroup | null
+}
+
+export interface SetValues {
+  reps: number | null
+  weight_kg: number | null
+  duration_sec: number | null
+  distance_m: number | null
+}
+
+export interface WorkoutSet extends SetValues {
+  is_done: boolean
+}
+
+export interface WorkoutExercise {
+  exercise_id: string
+  exercise: Exercise
+  note: string | null
+  sets: WorkoutSet[]
+}
+
+export type WorkoutStatus = 'planned' | 'in_progress' | 'completed'
+
+export interface Workout {
+  id: string
+  status: WorkoutStatus
+  title: string | null
+  template_id: string | null
+  planned_date: string | null
+  started_at: string | null
+  finished_at: string | null
+  duration_min: number | null
+  note: string | null
+  updated_at: string
+}
+
+export interface WorkoutDetail extends Workout {
+  exercises: WorkoutExercise[]
+}
+
+export interface WorkoutSummary extends Workout {
+  exercise_count: number
+  set_count: number
+  /** Суммарная дистанция кардио, метры */
+  distance_m: number
+}
+
+/** Содержимое тренировки для сохранения: упражнения по порядку. */
+export interface WorkoutContentItem {
+  exercise_id: string
+  note: string | null
+  sets: WorkoutSet[]
+}
+
+export interface TemplateTargets {
+  target_sets: number
+  target_reps: number | null
+  target_weight_kg: number | null
+  target_duration_sec: number | null
+  target_distance_m: number | null
+}
+
+export interface TemplateExercise extends TemplateTargets {
+  exercise_id: string
+  exercise: Exercise
+}
+
+export interface WorkoutTemplate {
+  id: string
+  name: string
+  note: string | null
+  exercises: TemplateExercise[]
+}
+
+export interface TemplateContentItem extends TemplateTargets {
+  exercise_id: string
+}
+
+/** Одно выполнение упражнения в завершённой тренировке. */
+export interface ExercisePerformance {
+  exercise_id: string
+  workout_id: string
+  started_at: string
+  title: string | null
+  sets: SetValues[]
+}

@@ -71,3 +71,43 @@ export function listTimeZones(): string[] {
   }
   return ['Europe/Tallinn', 'Europe/Helsinki', 'Europe/Riga', 'Europe/Moscow', 'Europe/Berlin', 'Europe/London', 'UTC']
 }
+
+/** Длительность в секундах → «чч:мм:сс» (часы без ведущего нуля: 0:25:00, 1:05:30). */
+export function formatClock(totalSec: number | null | undefined): string {
+  if (totalSec === null || totalSec === undefined || !Number.isFinite(totalSec)) return ''
+  const s = Math.max(0, Math.round(totalSec))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const sec = s % 60
+  return `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
+}
+
+/** Секундомер для экрана тренировки: 42:07 или 1:02:07. */
+export function formatTimer(totalSec: number): string {
+  const s = Math.max(0, Math.floor(totalSec))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const sec = s % 60
+  const mm = String(m).padStart(2, '0')
+  const ss = String(sec).padStart(2, '0')
+  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`
+}
+
+/** Короткая длительность: «45 мин», «1 ч 20 мин». */
+export function formatMinutes(min: number | null | undefined): string {
+  if (!min) return '—'
+  const h = Math.floor(min / 60)
+  const m = min % 60
+  if (!h) return `${m} мин`
+  return m ? `${h} ч ${m} мин` : `${h} ч`
+}
+
+/** Склонение: plural(3, 'подход', 'подхода', 'подходов'). */
+export function plural(n: number, one: string, few: string, many: string) {
+  const a = Math.abs(n) % 100
+  const b = a % 10
+  if (a > 10 && a < 20) return many
+  if (b > 1 && b < 5) return few
+  if (b === 1) return one
+  return many
+}
