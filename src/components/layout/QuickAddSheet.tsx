@@ -1,31 +1,58 @@
-import { LuBandage, LuDumbbell, LuRuler, LuScale, LuTarget } from 'react-icons/lu'
+import { useEffect, useState } from 'react'
+import type { IconType } from 'react-icons'
+import { LuBandage, LuChevronRight, LuDumbbell, LuRuler, LuScale, LuTarget } from 'react-icons/lu'
 import { Modal, SoonBadge } from '@/components/ui'
+import { MeasurementFormModal } from '@/features/body/MeasurementFormModal'
+import { WeightFormModal } from '@/features/body/WeightFormModal'
 
-// Глобальное быстрое добавление. Пункты появятся по мере реализации следующих этапов.
-// Пока они показаны как неактивные (не кнопки), с меткой «Скоро».
-const ITEMS = [
+// Глобальное быстрое добавление. Готовые пункты открывают те же окна, что и в разделах;
+// остальные показаны неактивными, с меткой «Скоро».
+
+type Action = 'weight' | 'measurements'
+
+const ITEMS: { id: string; label: string; icon: IconType; action?: Action }[] = [
   { id: 'workout', label: 'Тренировка', icon: LuDumbbell },
-  { id: 'weight', label: 'Вес', icon: LuScale },
-  { id: 'measurements', label: 'Замеры тела', icon: LuRuler },
+  { id: 'weight', label: 'Вес', icon: LuScale, action: 'weight' },
+  { id: 'measurements', label: 'Замеры тела', icon: LuRuler, action: 'measurements' },
   { id: 'pain', label: 'Боль или дискомфорт', icon: LuBandage },
   { id: 'goal', label: 'Цель', icon: LuTarget },
 ]
 
 export function QuickAddSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [mode, setMode] = useState<'menu' | Action>('menu')
+
+  useEffect(() => {
+    if (!open) setMode('menu')
+  }, [open])
+
+  if (mode === 'weight') return <WeightFormModal open={open} onClose={onClose} />
+  if (mode === 'measurements') return <MeasurementFormModal open={open} onClose={onClose} />
+
   return (
     <Modal open={open} onClose={onClose} title="Добавить запись">
       <ul className="quick-add">
-        {ITEMS.map((item) => (
-          <li key={item.id} className="quick-add__item" aria-disabled="true">
-            <span className="quick-add__icon" aria-hidden="true">
-              <item.icon size={20} />
-            </span>
-            <span className="quick-add__label">{item.label}</span>
-            <SoonBadge />
-          </li>
-        ))}
+        {ITEMS.map((item) =>
+          item.action ? (
+            <li key={item.id}>
+              <button type="button" className="quick-add__item is-ready" onClick={() => setMode(item.action as Action)}>
+                <span className="quick-add__icon" aria-hidden="true">
+                  <item.icon size={20} />
+                </span>
+                <span className="quick-add__label">{item.label}</span>
+                <LuChevronRight size={18} aria-hidden="true" className="quick-add__chev" />
+              </button>
+            </li>
+          ) : (
+            <li key={item.id} className="quick-add__item" aria-disabled="true">
+              <span className="quick-add__icon" aria-hidden="true">
+                <item.icon size={20} />
+              </span>
+              <span className="quick-add__label">{item.label}</span>
+              <SoonBadge />
+            </li>
+          ),
+        )}
       </ul>
-      <p className="quick-add__note muted">Запись данных появится на следующем этапе.</p>
     </Modal>
   )
 }

@@ -16,6 +16,7 @@ declare
   ub uuid := gen_random_uuid();
   n int; j jsonb; t text; ok boolean;
   total_users int;
+  wa uuid; wb uuid; ma uuid; mb uuid;
   r text[] := '{}';
 begin
   insert into public.invitations(token_hash, role, note) values (private.hash_token(tok_a),'admin','test');
@@ -69,6 +70,49 @@ begin
     r := r || (case when sqlerrm = 'INVITE_INVALID' then 'OK' else 'FAIL' end || '|used invite cannot be reused|' || sqlerrm);
   end;
 
+  -- ===== Вес и замеры: данные А и проверки значений =====
+  insert into public.weight_entries(user_id, weight_kg, measured_at) values (ua, 80, now() - interval '1 day') returning id into wa;
+  insert into public.body_measurements(user_id, waist_cm) values (ua, 85) returning id into ma;
+  select measurement_fields = array['chest_cm','waist_cm','hips_cm','shoulders_cm','neck_cm','biceps_cm','thigh_cm','calf_cm','body_fat_pct']::text[]
+    into ok from public.user_settings where user_id = ub;
+  r := r || (case when ok then 'OK' else 'FAIL' end || '|default measurement_fields = all 9|' || coalesce(ok::text, 'null'));
+  begin
+    insert into public.weight_entries(user_id, weight_kg, measured_at) values (ua, 80, now() + interval '2 hours');
+    r := r || 'FAIL|weight in the future is rejected|inserted'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'MEASURED_AT_IN_FUTURE' then 'OK' else 'FAIL' end || '|weight in the future is rejected|' || sqlerrm);
+  end;
+  begin
+    insert into public.body_measurements(user_id, waist_cm, measured_at) values (ua, 80, timestamptz '1899-12-31 00:00:00+00');
+    r := r || 'FAIL|measurement before 1900 is rejected|inserted'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'MEASURED_AT_TOO_OLD' then 'OK' else 'FAIL' end || '|measurement before 1900 is rejected|' || sqlerrm);
+  end;
+  begin
+    insert into public.weight_entries(user_id, weight_kg) values (ua, 10);
+    r := r || 'FAIL|weight out of range is rejected|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|weight out of range is rejected|' || sqlerrm);
+  end;
+  begin
+    insert into public.weight_entries(user_id, weight_kg, note) values (ua, 80, repeat('x', 201));
+    r := r || 'FAIL|note longer than 200 is rejected|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|note longer than 200 is rejected|' || sqlerrm);
+  end;
+  begin
+    insert into public.body_measurements(user_id, note) values (ua, 'пусто');
+    r := r || 'FAIL|empty measurement is rejected|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|empty measurement is rejected|' || sqlerrm);
+  end;
+  begin
+    insert into public.body_measurements(user_id, neck_cm) values (ua, 90);
+    r := r || 'FAIL|measurement out of range is rejected|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|measurement out of range is rejected|' || sqlerrm);
+  end;
+
   -- ===== Пользователь Б =====
   perform set_config('request.jwt.claims', json_build_object('sub', ub, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
@@ -105,6 +149,65 @@ begin
     delete from public.user_settings where user_id = ub;
     r := r || 'FAIL|B cannot delete settings|deleted'::text;
   exception when others then r := r || ('OK|B cannot delete settings|' || sqlerrm); end;
+
+  -- Б и вес/замеры А
+  select count(*) into n from public.weight_entries where user_id = ua;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot read A weights|rows=' || n);
+  select count(*) into n from public.body_measurements where user_id = ua;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot read A measurements|rows=' || n);
+  update public.weight_entries set weight_kg = 99 where id = wa;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot update A weight|rows=' || n);
+  update public.body_measurements set waist_cm = 99 where id = ma;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot update A measurement|rows=' || n);
+  delete from public.weight_entries where id = wa;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot delete A weight|rows=' || n);
+  delete from public.body_measurements where id = ma;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot delete A measurement|rows=' || n);
+  begin
+    insert into public.weight_entries(user_id, weight_kg) values (ua, 70);
+    r := r || 'FAIL|B cannot insert weight with A user_id|inserted'::text;
+  exception when others then r := r || ('OK|B cannot insert weight with A user_id|' || sqlerrm); end;
+  begin
+    insert into public.body_measurements(user_id, waist_cm) values (ua, 70);
+    r := r || 'FAIL|B cannot insert measurement with A user_id|inserted'::text;
+  exception when others then r := r || ('OK|B cannot insert measurement with A user_id|' || sqlerrm); end;
+
+  -- Б и свои записи
+  insert into public.weight_entries(weight_kg, note) values (70.5, '  утро  ') returning id into wb;
+  select count(*) into n from public.weight_entries where id = wb and user_id = ub and note = 'утро';
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|B adds own weight (owner by default, note trimmed)|rows=' || n);
+  insert into public.body_measurements(chest_cm, body_fat_pct) values (100, 15) returning id into mb;
+  r := r || 'OK|B adds own partial measurement|'::text;
+  update public.weight_entries set weight_kg = 71 where id = wb;
+  get diagnostics n = row_count;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|B can update own weight|rows=' || n);
+  begin
+    update public.weight_entries set user_id = ua where id = wb;
+    r := r || 'FAIL|B cannot move own weight to A|updated'::text;
+  exception when others then r := r || ('OK|B cannot move own weight to A|' || sqlerrm); end;
+  delete from public.body_measurements where id = mb;
+  get diagnostics n = row_count;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|B can delete own measurement|rows=' || n);
+  insert into public.body_measurements(waist_cm) values (80) returning id into mb;
+  update public.user_settings set measurement_fields = array['waist_cm','chest_cm'] where user_id = ub;
+  get diagnostics n = row_count;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|B can choose measurement fields|rows=' || n);
+  begin
+    update public.user_settings set measurement_fields = array[]::text[] where user_id = ub;
+    r := r || 'FAIL|empty measurement_fields rejected|updated'::text;
+  exception when others then r := r || ('OK|empty measurement_fields rejected|' || sqlerrm); end;
+  begin
+    update public.user_settings set measurement_fields = array['waist_cm','waist_cm'] where user_id = ub;
+    r := r || 'FAIL|duplicate measurement_fields rejected|updated'::text;
+  exception when others then r := r || ('OK|duplicate measurement_fields rejected|' || sqlerrm); end;
+  begin
+    update public.user_settings set measurement_fields = array['weight_kg'] where user_id = ub;
+    r := r || 'FAIL|unknown measurement field rejected|updated'::text;
+  exception when others then r := r || ('OK|unknown measurement field rejected|' || sqlerrm); end;
   begin
     perform count(*) from public.invitations;
     r := r || 'FAIL|B cannot read invitations table|read ok'::text;
@@ -142,6 +245,10 @@ begin
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot read B profile directly|rows=' || n);
   select count(*) into n from public.user_settings where user_id = ub;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot read B settings|rows=' || n);
+  select count(*) into n from public.weight_entries where user_id = ub;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot read B weights|rows=' || n);
+  select count(*) into n from public.body_measurements where user_id = ub;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot read B measurements|rows=' || n);
   j := public.create_invitation(null, 'test', 7);
   r := r || (case when length(j->>'token') = 48 then 'OK' else 'FAIL' end || '|admin creates invitation|token len=' || length(j->>'token'));
   perform public.revoke_invitation((j->>'id')::uuid);
@@ -177,6 +284,14 @@ begin
   update public.profiles set display_name = 'x' where id = ub;
   get diagnostics n = row_count;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B cannot write|rows=' || n);
+  select count(*) into n from public.weight_entries;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B sees no own weights|rows=' || n);
+  select count(*) into n from public.body_measurements;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B sees no own measurements|rows=' || n);
+  begin
+    insert into public.weight_entries(weight_kg) values (70);
+    r := r || 'FAIL|blocked B cannot add weight|inserted'::text;
+  exception when others then r := r || ('OK|blocked B cannot add weight|' || sqlerrm); end;
   execute 'reset role';
 
   -- ===== Аноним =====
@@ -186,6 +301,14 @@ begin
     perform count(*) from public.profiles;
     r := r || 'FAIL|anon cannot read profiles|read ok'::text;
   exception when others then r := r || ('OK|anon cannot read profiles|' || sqlerrm); end;
+  begin
+    perform count(*) from public.weight_entries;
+    r := r || 'FAIL|anon cannot read weights|read ok'::text;
+  exception when others then r := r || ('OK|anon cannot read weights|' || sqlerrm); end;
+  begin
+    perform count(*) from public.body_measurements;
+    r := r || 'FAIL|anon cannot read measurements|read ok'::text;
+  exception when others then r := r || ('OK|anon cannot read measurements|' || sqlerrm); end;
   j := public.check_invitation(tok_b);
   r := r || (case when j->>'status' = 'used' then 'OK' else 'FAIL' end || '|anon check_invitation(used) = used|' || (j->>'status'));
   j := public.check_invitation(tok_d);
@@ -203,6 +326,9 @@ begin
   delete from public.invitations where note = 'test';
   select count(*) into n from public.profiles where id in (ua, ub);
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|cascade delete cleans personal rows|left=' || n);
+  select (select count(*) from public.weight_entries where user_id in (ua, ub))
+       + (select count(*) from public.body_measurements where user_id in (ua, ub)) into n;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|cascade delete cleans weights and measurements|left=' || n);
 
   insert into t_results(check_name, ok, detail)
   select split_part(x, '|', 2), split_part(x, '|', 1) = 'OK', split_part(x, '|', 3) from unnest(r) as x;

@@ -38,9 +38,51 @@ export interface UserSettings {
   time_format: TimeFormat
   week_starts_on: 0 | 1
   dashboard_cards: DashboardCardPref[]
+  /** Какие замеры показывать в форме добавления */
+  measurement_fields: MeasurementField[]
 }
 
 export type SettingsUpdate = Partial<Omit<UserSettings, 'user_id'>>
+
+/* ---------- Вес и замеры тела (в базе всегда кг и см) ---------- */
+
+export interface WeightEntry {
+  id: string
+  measured_at: string
+  weight_kg: number
+  note: string | null
+}
+
+export interface WeightInput {
+  measured_at: string
+  weight_kg: number
+  note: string | null
+}
+
+/** Ключи замеров совпадают с колонками таблицы body_measurements. */
+export type MeasurementField =
+  | 'chest_cm'
+  | 'waist_cm'
+  | 'hips_cm'
+  | 'shoulders_cm'
+  | 'neck_cm'
+  | 'biceps_cm'
+  | 'thigh_cm'
+  | 'calf_cm'
+  | 'body_fat_pct'
+
+export type MeasurementValues = Record<MeasurementField, number | null>
+
+export interface BodyMeasurement extends MeasurementValues {
+  id: string
+  measured_at: string
+  note: string | null
+}
+
+export interface MeasurementInput extends MeasurementValues {
+  measured_at: string
+  note: string | null
+}
 
 export type InvitationStatus = 'active' | 'used' | 'expired' | 'revoked'
 

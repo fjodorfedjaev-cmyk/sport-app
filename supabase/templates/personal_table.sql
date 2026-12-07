@@ -21,7 +21,9 @@ create trigger set_updated_at before update on public.body_measurements
 
 alter table public.body_measurements enable row level security;
 revoke all on table public.body_measurements from anon, authenticated;
-grant select, insert, update, delete on table public.body_measurements to authenticated;
+grant select, insert, delete on table public.body_measurements to authenticated;
+-- Менять можно только значения: перечислите свои колонки (не user_id, id, created_at)
+grant update (measured_at /* , свои колонки */) on table public.body_measurements to authenticated;
 
 -- Владелец и только активный (не заблокированный) пользователь
 create policy body_measurements_select_own on public.body_measurements

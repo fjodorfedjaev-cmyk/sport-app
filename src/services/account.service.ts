@@ -1,12 +1,13 @@
 import { supabase } from '@/lib/supabase'
 import { toAppError } from '@/lib/errors'
+import { ALL_MEASUREMENT_KEYS, isMeasurementField } from '@/features/body/measurementFields'
 import type { AccountAccess, Profile, UserSettings, ProfileUpdate, SettingsUpdate, DashboardCardPref } from '@/types/models'
 
 // Работа с собственными данными аккаунта. RLS в базе гарантирует,
 // что запросы вернут только строки текущего пользователя.
 
 const PROFILE_COLUMNS = 'id, display_name, avatar_path, birth_date, height_cm, sex, timezone, created_at'
-const SETTINGS_COLUMNS = 'user_id, weight_unit, length_unit, distance_unit, time_format, week_starts_on, dashboard_cards'
+const SETTINGS_COLUMNS = 'user_id, weight_unit, length_unit, distance_unit, time_format, week_starts_on, dashboard_cards, measurement_fields'
 
 export async function fetchAccess(userId: string): Promise<AccountAccess | null> {
   const { data, error } = await supabase.from('user_roles').select('role, is_blocked').eq('user_id', userId).maybeSingle()
@@ -49,8 +50,11 @@ function normalizeProfile(p: Profile): Profile {
 
 function normalizeSettings(s: UserSettings): UserSettings {
   const cards = Array.isArray(s.dashboard_cards) ? s.dashboard_cards : []
+  const fields = Array.isArray(s.measurement_fields) ? s.measurement_fields.filter(isMeasurementField) : []
   return {
     ...s,
+    // Порядок полей — как в описании замеров, а не как сохранено
+    measurement_fields: fields.length ? ALL_MEASUREMENT_KEYS.filter((k) => fields.includes(k)) : [...ALL_MEASUREMENT_KEYS],
     dashboard_cards: cards
       .filter((c): c is DashboardCardPref => !!c && typeof (c as DashboardCardPref).id === 'string')
       .map((c) => ({ id: c.id, visible: c.visible !== false })),

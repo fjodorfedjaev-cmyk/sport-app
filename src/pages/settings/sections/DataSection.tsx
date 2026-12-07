@@ -6,6 +6,8 @@ import { Button, Card, InlineAlert, Modal, TextField, useToast } from '@/compone
 import { errorMessage } from '@/lib/errors'
 import { deleteMyAccount } from '@/services/account.service'
 import { removeAvatar } from '@/services/avatar.service'
+import { listMeasurements } from '@/services/measurements.service'
+import { listWeights } from '@/services/weight.service'
 
 const CONFIRM_WORD = 'УДАЛИТЬ'
 
@@ -17,13 +19,28 @@ export function DataSection() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const exportData = () => {
+  const [exporting, setExporting] = useState(false)
+
+  const exportData = async () => {
+    setExporting(true)
+    let weights, measurements
+    try {
+      ;[weights, measurements] = await Promise.all([listWeights(), listMeasurements()])
+    } catch (err) {
+      toast.show(errorMessage(err), 'error')
+      setExporting(false)
+      return
+    }
+    setExporting(false)
     const payload = {
       exported_at: new Date().toISOString(),
       app: 'Ур. Бога',
+      units_note: 'Вес — в килограммах, замеры — в сантиметрах, жир — в процентах, время — в UTC.',
       account: { email, role: access?.role },
       profile: { ...profile, avatar_path: undefined },
       settings,
+      weight_entries: weights,
+      body_measurements: measurements,
     }
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
@@ -55,8 +72,8 @@ export function DataSection() {
   return (
     <div className="form-stack">
       <Card title="Скачать мои данные" icon={<LuDownload size={16} />}>
-        <p className="muted card-text">Файл JSON с профилем и настройками. Когда появятся тренировки и замеры, они тоже попадут в выгрузку.</p>
-        <Button variant="secondary" onClick={exportData} icon={<LuDownload size={16} />}>
+        <p className="muted card-text">Файл JSON с профилем, настройками, взвешиваниями и замерами тела. Когда появятся тренировки, они тоже попадут в выгрузку.</p>
+        <Button variant="secondary" onClick={() => void exportData()} loading={exporting} icon={<LuDownload size={16} />}>
           Скачать
         </Button>
       </Card>

@@ -469,3 +469,385 @@
 .not-found {
   padding-top: var(--sp-8);
 }
+
+/* ===================== Тело: вес и замеры ===================== */
+.body-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+.text-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Сводка веса */
+.weight-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+}
+.weight-summary__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.weight-summary__label,
+.change-stat__label,
+.measure-card__label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+.weight-summary__value {
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.weight-summary__unit,
+.measure-card__unit,
+.metric-card__unit {
+  margin-left: 0.25em;
+  font-size: 0.42em;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--c-text-2);
+}
+.weight-summary__date {
+  font-size: var(--fs-sm);
+}
+.weight-summary__changes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+.change-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--sp-3);
+  background: var(--c-bg);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+}
+.change-stat__value {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.change-stat__value.is-empty {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--c-text-3);
+}
+@media (min-width: 768px) {
+  .weight-summary {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    align-items: center;
+  }
+  .weight-summary__add {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+/* График */
+.chart-card {
+  padding: var(--sp-4);
+}
+.chart-card .card__head {
+  flex-wrap: wrap;
+}
+.segmented-field--bare .segmented__item {
+  flex: 1 0 auto;
+  min-height: 32px;
+  padding: 0 var(--sp-3);
+}
+.chart {
+  width: 100%;
+  min-width: 0;
+}
+.chart svg {
+  display: block;
+  touch-action: pan-y;
+}
+.chart__empty {
+  display: grid;
+  place-items: center;
+  height: 200px;
+  font-size: var(--fs-sm);
+  border: 1px dashed var(--c-border);
+  border-radius: var(--r-md);
+}
+.chart__grid {
+  stroke: var(--c-border);
+  stroke-width: 1;
+}
+.chart__axis {
+  fill: var(--c-text-3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.chart__line {
+  fill: none;
+  stroke: var(--c-accent);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.chart__dot {
+  fill: var(--c-accent);
+  stroke: var(--c-card);
+  stroke-width: 2;
+}
+.chart__focus line {
+  stroke: var(--c-text-3);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.chart__focus circle {
+  fill: var(--c-card);
+  stroke: var(--c-accent);
+  stroke-width: 2.5;
+}
+.chart__readout {
+  margin-top: var(--sp-2);
+  min-height: 1.4em;
+  font-size: var(--fs-sm);
+  color: var(--c-text-2);
+}
+.chart__readout b {
+  color: var(--c-text);
+}
+
+/* История */
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.history__title {
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+.history__day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.history__day-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+.history__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.history__total {
+  font-size: var(--fs-xs);
+  text-align: center;
+}
+.entry-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--c-card);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  color: var(--c-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast);
+}
+.entry-row:hover {
+  background: var(--c-card-hover);
+}
+.entry-row:active {
+  background: var(--c-card-press);
+}
+.entry-row__time {
+  flex: none;
+  min-width: 3.4em;
+  font-size: var(--fs-sm);
+  color: var(--c-text-2);
+}
+.entry-row__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.entry-row__value {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+.entry-row__value .muted {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+.entry-row__note {
+  font-size: var(--fs-sm);
+  color: var(--c-text-2);
+  overflow-wrap: anywhere;
+}
+.entry-row--stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-2);
+}
+.entry-row__values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  min-width: 0;
+}
+.value-chip {
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+/* Окно записи */
+.entry-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  width: 100%;
+}
+.modal__foot .entry-foot .btn {
+  flex: 0 1 auto;
+}
+.entry-foot__buttons {
+  display: flex;
+  gap: var(--sp-2);
+  margin-left: auto;
+}
+.entry-foot__delete {
+  color: var(--c-danger);
+}
+.entry-foot__question {
+  flex: 1 1 100%;
+  font-size: var(--fs-sm);
+  color: var(--c-text-2);
+}
+.entry-foot__question + .entry-foot__buttons {
+  width: 100%;
+}
+.entry-foot__question + .entry-foot__buttons .btn {
+  flex: 1 1 0;
+}
+.input-wrap--big .input {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.measure-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+
+/* Карточки последних замеров */
+.measure-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+@media (min-width: 768px) {
+  .measure-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .measure-cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.measure-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-3) var(--sp-4);
+  min-width: 0;
+}
+.measure-card__value {
+  font-size: var(--fs-2xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.measure-card__change {
+  font-size: var(--fs-xs);
+  color: var(--c-text-2);
+}
+.measure-card__date {
+  font-size: var(--fs-xs);
+}
+
+/* Карточки главной и быстрое добавление */
+.metric-card__link:hover {
+  color: var(--c-text);
+}
+.metric-card__action {
+  width: 100%;
+  margin-top: var(--sp-1);
+  padding: var(--sp-2);
+  white-space: normal;
+  line-height: 1.2;
+  text-align: left;
+}
+.quick-add__item.is-ready {
+  width: 100%;
+  background: var(--c-card);
+  color: var(--c-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast), border-color var(--dur-fast);
+}
+.quick-add__item.is-ready:hover {
+  background: var(--c-card-hover);
+  border-color: var(--c-text-3);
+}
+.quick-add__item.is-ready .quick-add__icon {
+  background: var(--c-accent-soft);
+  color: var(--c-accent);
+}
+.quick-add__chev {
+  color: var(--c-text-3);
+}
+.card-order__hint {
+  display: block;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+@media (max-width: 559px) {
+  .chart-card .card__head .segmented-field--bare {
+    flex: 1 1 100%;
+  }
+}

@@ -101,13 +101,15 @@ interface SegmentedProps<T extends string> {
   options: { value: T; label: string }[]
   onChange: (value: T) => void
   disabled?: boolean
+  /** Подпись только для экранных чтецов (например, переключатель периода графика) */
+  hideLabel?: boolean
 }
 
 /** Переключатель из 2–4 вариантов (единицы измерения и т.п.). */
-export function Segmented<T extends string>({ label, value, options, onChange, disabled }: SegmentedProps<T>) {
+export function Segmented<T extends string>({ label, value, options, onChange, disabled, hideLabel }: SegmentedProps<T>) {
   return (
-    <div className="segmented-field">
-      <span className="field__label">{label}</span>
+    <div className={`segmented-field${hideLabel ? ' segmented-field--bare' : ''}`}>
+      <span className={hideLabel ? 'sr-only' : 'field__label'}>{label}</span>
       <div className="segmented" role="radiogroup" aria-label={label}>
         {options.map((o) => (
           <button

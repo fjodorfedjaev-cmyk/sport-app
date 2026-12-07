@@ -1,12 +1,13 @@
 import type { ComponentType } from 'react'
 import type { IconType } from 'react-icons'
-import { LuChevronLeft, LuDatabase, LuKeyRound, LuLayoutGrid, LuLogOut, LuRuler, LuUser, LuUserCog } from 'react-icons/lu'
+import { LuChevronLeft, LuDatabase, LuKeyRound, LuLayoutGrid, LuLogOut, LuRuler, LuScanLine, LuUser, LuUserCog } from 'react-icons/lu'
 import { Link } from '@/app/router'
 import type { PageProps } from '@/app/routes'
 import { useAuth } from '@/app/providers/AuthProvider'
 import { List, ListRow, PageHeader } from '@/components/ui'
 import { UnitsSection } from './sections/UnitsSection'
 import { DashboardSection } from './sections/DashboardSection'
+import { MeasurementsSection } from './sections/MeasurementsSection'
 import { AccountSection } from './sections/AccountSection'
 import { SecuritySection } from './sections/SecuritySection'
 import { DataSection } from './sections/DataSection'
@@ -24,6 +25,7 @@ interface SettingsSection {
 const SECTIONS: SettingsSection[] = [
   { id: 'profile', title: 'Профиль', subtitle: 'Имя, фото, рост, часовой пояс', icon: LuUser, to: '/profile' },
   { id: 'units', title: 'Единицы измерения', subtitle: 'Вес, длина, расстояние, время', icon: LuRuler, component: UnitsSection },
+  { id: 'measurements', title: 'Замеры тела', subtitle: 'Какие замеры показывать в форме', icon: LuScanLine, component: MeasurementsSection },
   { id: 'dashboard', title: 'Главная страница', subtitle: 'Какие карточки показывать и в каком порядке', icon: LuLayoutGrid, component: DashboardSection },
   { id: 'account', title: 'Аккаунт', subtitle: 'Почта, выход из аккаунта', icon: LuUserCog, component: AccountSection },
   { id: 'security', title: 'Безопасность', subtitle: 'Пароль и сеансы', icon: LuKeyRound, component: SecuritySection },

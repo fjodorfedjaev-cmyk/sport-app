@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import type { IconType } from 'react-icons'
 import { LuCalendarClock, LuDumbbell, LuFileText, LuHistory, LuMedal, LuScale, LuTarget, LuTrendingUp } from 'react-icons/lu'
 import { Card, SoonBadge } from '@/components/ui'
+import { CurrentWeightCard, WeightChangeCard } from './weightCards'
 
 // Реестр карточек главной страницы.
 // Каждая карточка — независимый компонент. Чтобы добавить новую:
@@ -37,8 +38,6 @@ function MetricEmpty({ title, icon: Icon, hint }: { title: string; icon: IconTyp
   )
 }
 
-const CurrentWeightCard = () => <MetricEmpty title="Текущий вес" icon={LuScale} hint="Добавьте первое взвешивание" />
-const WeightChangeCard = () => <MetricEmpty title="Изменение веса" icon={LuTrendingUp} hint="Нужно минимум два взвешивания" />
 const WeeklyWorkoutsCard = () => <MetricEmpty title="Тренировок за неделю" icon={LuDumbbell} hint="Запишите первую тренировку" />
 const ActiveGoalsCard = () => <MetricEmpty title="Активные цели" icon={LuTarget} hint="Поставьте первую цель" />
 
