@@ -24,9 +24,8 @@ jobs:
           node-version: 22
       - name: Установка зависимостей
         run: npm install --no-audit --no-fund
-      - name: Проверка типов (не блокирует выкладку)
+      - name: Проверка типов
         run: npm run typecheck
-        continue-on-error: true
       - name: Сборка
         run: npm run build
       - uses: actions/upload-pages-artifact@v3
