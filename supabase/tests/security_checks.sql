@@ -17,6 +17,8 @@ declare
   n int; j jsonb; t text; ok boolean;
   total_users int;
   wa uuid; wb uuid; ma uuid; mb uuid;
+  ex_sys uuid; ex_a uuid; ex_b uuid; tp_a uuid; tp_b uuid; tp_x uuid; te_a uuid;
+  wk_a uuid; wk_b uuid; wk_x uuid; we_a uuid; st_a uuid;
   r text[] := '{}';
 begin
   insert into public.invitations(token_hash, role, note) values (private.hash_token(tok_a),'admin','test');
@@ -112,6 +114,110 @@ begin
   exception when others then
     r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|measurement out of range is rejected|' || sqlerrm);
   end;
+
+  -- ===== Тренировки: данные А и проверки целостности (от имени postgres) =====
+  select id into ex_sys from public.exercises where user_id is null and name = 'Жим штанги лёжа';
+  select count(*) into n from public.exercises where user_id is null;
+  r := r || (case when ex_sys is not null and n >= 40 then 'OK' else 'FAIL' end || '|system exercises are seeded|count=' || n);
+  select count(*) into n from public.exercises where user_id is null and name in ('Подтягивания') and tracking = 'reps';
+  select n + count(*) into n from public.exercises where user_id is null and name = 'Планка' and tracking = 'duration';
+  select n + count(*) into n from public.exercises where user_id is null and name = 'Бег' and kind = 'cardio' and tracking = 'cardio' and muscle_group is null;
+  r := r || (case when n = 3 then 'OK' else 'FAIL' end || '|system tracking: pull-ups=reps, plank=duration, run=cardio|' || n);
+  insert into public.exercises(user_id, name, kind, tracking, muscle_group) values (ua, '  Моё упражнение А  ', 'strength', 'weight_reps', 'chest') returning id into ex_a;
+  insert into public.workout_templates(user_id, name) values (ua, 'Шаблон А') returning id into tp_a;
+  insert into public.template_exercises(user_id, template_id, exercise_id, target_sets, target_reps) values (ua, tp_a, ex_a, 3, 8) returning id into te_a;
+  insert into public.workouts(user_id, status, started_at, duration_min, template_id) values (ua, 'completed', now() - interval '2 hours', 60, tp_a) returning id into wk_a;
+  insert into public.workout_exercises(user_id, workout_id, exercise_id) values (ua, wk_a, ex_a) returning id into we_a;
+  insert into public.workout_sets(user_id, workout_exercise_id, reps, weight_kg) values (ua, we_a, 8, 60) returning id into st_a;
+  select count(*) into n from public.exercises where id = ex_a and name = 'Моё упражнение А';
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|exercise name is trimmed|rows=' || n);
+  begin
+    insert into public.exercises(user_id, name, kind, tracking, muscle_group) values (ua, 'моё УПРАЖНЕНИЕ а', 'strength', 'reps', 'back');
+    r := r || 'FAIL|exercise name unique per user (case-insensitive)|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23505' then 'OK' else 'FAIL' end || '|exercise name unique per user (case-insensitive)|' || sqlerrm);
+  end;
+  begin
+    insert into public.exercises(user_id, name, kind, tracking, muscle_group) values (ua, 'Без группы', 'strength', 'reps', null);
+    r := r || 'FAIL|strength exercise needs muscle group|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|strength exercise needs muscle group|' || sqlerrm);
+  end;
+  begin
+    insert into public.workouts(user_id, status) values (ua, 'planned');
+    r := r || 'FAIL|planned workout needs date|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|planned workout needs date|' || sqlerrm);
+  end;
+  begin
+    insert into public.workouts(user_id, status) values (ua, 'in_progress');
+    r := r || 'FAIL|in_progress workout needs started_at|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|in_progress workout needs started_at|' || sqlerrm);
+  end;
+  begin
+    insert into public.workouts(user_id, status, started_at) values (ua, 'completed', now() - interval '1 hour');
+    r := r || 'FAIL|completed workout needs duration|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|completed workout needs duration|' || sqlerrm);
+  end;
+  begin
+    insert into public.workouts(user_id, status, started_at, duration_min) values (ua, 'completed', now() - interval '1 hour', 601);
+    r := r || 'FAIL|duration over 600 min is rejected|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|duration over 600 min is rejected|' || sqlerrm);
+  end;
+  begin
+    insert into public.workouts(user_id, status, started_at) values (ua, 'in_progress', now() + interval '3 hours');
+    r := r || 'FAIL|workout start in the future is rejected|inserted'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'STARTED_AT_IN_FUTURE' then 'OK' else 'FAIL' end || '|workout start in the future is rejected|' || sqlerrm);
+  end;
+  begin
+    insert into public.workout_sets(user_id, workout_exercise_id, weight_kg) values (ua, we_a, 50);
+    r := r || 'FAIL|empty set is rejected|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|empty set is rejected|' || sqlerrm);
+  end;
+  begin
+    insert into public.workout_sets(user_id, workout_exercise_id, reps) values (ua, we_a, 1001);
+    r := r || 'FAIL|reps over 1000 are rejected|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|reps over 1000 are rejected|' || sqlerrm);
+  end;
+  begin
+    insert into public.workout_exercises(user_id, workout_id, exercise_id) values (ub, wk_a, ex_sys);
+    r := r || 'FAIL|child row must have parent owner user_id|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23503' then 'OK' else 'FAIL' end || '|child row must have parent owner user_id|' || sqlerrm);
+  end;
+  begin
+    insert into public.workouts(user_id, status, started_at) values (ua, 'in_progress', now()) returning id into wk_x;
+    insert into public.workouts(user_id, status, started_at) values (ua, 'in_progress', now());
+    r := r || 'FAIL|second in_progress workout is rejected|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23505' then 'OK' else 'FAIL' end || '|second in_progress workout is rejected|' || sqlerrm);
+  end;
+  begin
+    delete from public.exercises where id = ex_a;
+    r := r || 'FAIL|used own exercise cannot be deleted|deleted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23503' then 'OK' else 'FAIL' end || '|used own exercise cannot be deleted|' || sqlerrm);
+  end;
+  begin
+    update public.exercises set tracking = 'reps' where id = ex_a;
+    r := r || 'FAIL|tracking of used exercise is locked|updated'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'EXERCISE_TRACKING_LOCKED' then 'OK' else 'FAIL' end || '|tracking of used exercise is locked|' || sqlerrm);
+  end;
+  update public.exercises set is_archived = true where id = ex_a;
+  get diagnostics n = row_count;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|used own exercise can be archived|rows=' || n);
+  insert into public.workout_templates(user_id, name) values (ua, 'Временный') returning id into tp_x;
+  insert into public.workouts(user_id, status, planned_date, template_id) values (ua, 'planned', current_date, tp_x) returning id into wk_x;
+  delete from public.workout_templates where id = tp_x;
+  select count(*) into n from public.workouts where id = wk_x and template_id is null;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|deleting template keeps workout (template_id = null)|rows=' || n);
 
   -- ===== Пользователь Б =====
   perform set_config('request.jwt.claims', json_build_object('sub', ub, 'role', 'authenticated')::text, true);
@@ -234,6 +340,181 @@ begin
     perform private.create_owner_invitation();
     r := r || 'FAIL|B cannot call owner bootstrap|done'::text;
   exception when others then r := r || ('OK|B cannot call owner bootstrap|' || sqlerrm); end;
+
+  -- Б и тренировки
+  select count(*) into n from public.exercises where user_id is null;
+  r := r || (case when n >= 40 then 'OK' else 'FAIL' end || '|B sees system exercises|rows=' || n);
+  select count(*) into n from public.exercises where user_id = ua;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot read A exercises|rows=' || n);
+  select count(*) into n from public.workouts where user_id = ua;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot read A workouts|rows=' || n);
+  select count(*) into n from public.workout_exercises where user_id = ua;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot read A workout_exercises|rows=' || n);
+  select count(*) into n from public.workout_sets where user_id = ua;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot read A workout_sets|rows=' || n);
+  select count(*) into n from public.workout_templates where user_id = ua;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot read A templates|rows=' || n);
+  select count(*) into n from public.template_exercises where user_id = ua;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot read A template_exercises|rows=' || n);
+  select count(*) into n from public.exercise_history(array[ex_a, ex_sys], 10);
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B exercise_history shows nothing of A|rows=' || n);
+
+  update public.exercises set name = 'взлом' where id = ex_a;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot update A exercise|rows=' || n);
+  update public.workouts set title = 'взлом' where id = wk_a;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot update A workout|rows=' || n);
+  update public.workout_exercises set note = 'взлом' where id = we_a;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot update A workout_exercise|rows=' || n);
+  update public.workout_sets set reps = 99 where id = st_a;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot update A set|rows=' || n);
+  update public.workout_templates set name = 'взлом' where id = tp_a;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot update A template|rows=' || n);
+  update public.template_exercises set target_sets = 9 where id = te_a;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot update A template_exercise|rows=' || n);
+
+  delete from public.workout_sets where id = st_a;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot delete A set|rows=' || n);
+  delete from public.workout_exercises where id = we_a;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot delete A workout_exercise|rows=' || n);
+  delete from public.workouts where id = wk_a;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot delete A workout|rows=' || n);
+  delete from public.template_exercises where id = te_a;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot delete A template_exercise|rows=' || n);
+  delete from public.workout_templates where id = tp_a;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot delete A template|rows=' || n);
+  delete from public.exercises where user_id = ua;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot delete A exercises|rows=' || n);
+
+  begin
+    insert into public.exercises(user_id, name, kind, tracking, muscle_group) values (ua, 'чужое', 'strength', 'reps', 'core');
+    r := r || 'FAIL|B cannot insert exercise with A user_id|inserted'::text;
+  exception when others then r := r || ('OK|B cannot insert exercise with A user_id|' || sqlerrm); end;
+  begin
+    insert into public.workouts(user_id, status, planned_date) values (ua, 'planned', current_date);
+    r := r || 'FAIL|B cannot insert workout with A user_id|inserted'::text;
+  exception when others then r := r || ('OK|B cannot insert workout with A user_id|' || sqlerrm); end;
+  begin
+    insert into public.workout_templates(user_id, name) values (ua, 'чужой');
+    r := r || 'FAIL|B cannot insert template with A user_id|inserted'::text;
+  exception when others then r := r || ('OK|B cannot insert template with A user_id|' || sqlerrm); end;
+  begin
+    insert into public.workout_sets(user_id, workout_exercise_id, reps) values (ua, we_a, 5);
+    r := r || 'FAIL|B cannot insert set with A user_id|inserted'::text;
+  exception when others then r := r || ('OK|B cannot insert set with A user_id|' || sqlerrm); end;
+  begin
+    insert into public.workout_exercises(workout_id, exercise_id) values (wk_a, ex_sys);
+    r := r || 'FAIL|B cannot add exercise to A workout|inserted'::text;
+  exception when others then r := r || ('OK|B cannot add exercise to A workout|' || sqlerrm); end;
+  begin
+    insert into public.workout_sets(workout_exercise_id, reps) values (we_a, 5);
+    r := r || 'FAIL|B cannot add set to A workout_exercise|inserted'::text;
+  exception when others then r := r || ('OK|B cannot add set to A workout_exercise|' || sqlerrm); end;
+  begin
+    insert into public.template_exercises(template_id, exercise_id) values (tp_a, ex_sys);
+    r := r || 'FAIL|B cannot add exercise to A template|inserted'::text;
+  exception when others then r := r || ('OK|B cannot add exercise to A template|' || sqlerrm); end;
+  begin
+    insert into public.workouts(status, planned_date, template_id) values ('planned', current_date, tp_a);
+    r := r || 'FAIL|B cannot reference A template|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23503' then 'OK' else 'FAIL' end || '|B cannot reference A template|' || sqlerrm);
+  end;
+
+  -- Системные упражнения
+  update public.exercises set name = 'взлом' where id = ex_sys;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot update system exercise|rows=' || n);
+  delete from public.exercises where id = ex_sys;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot delete system exercise|rows=' || n);
+  begin
+    insert into public.exercises(user_id, name, kind, tracking, muscle_group) values (null, 'Новое системное', 'strength', 'reps', 'core');
+    r := r || 'FAIL|B cannot create system exercise|inserted'::text;
+  exception when others then r := r || ('OK|B cannot create system exercise|' || sqlerrm); end;
+
+  -- Свои тренировки Б
+  insert into public.exercises(name, kind, tracking) values ('Бег в горку', 'cardio', 'cardio') returning id into ex_b;
+  select count(*) into n from public.exercises where id = ex_b and user_id = ub;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|B creates own exercise (owner by default)|rows=' || n);
+  insert into public.exercises(name, kind, tracking, muscle_group) values ('моё упражнение а', 'strength', 'reps', 'back');
+  r := r || 'OK|same exercise name allowed for another user|'::text;
+  begin
+    insert into public.workouts(status, started_at) values ('in_progress', now()) returning id into wk_b;
+    perform public.save_workout_content(wk_a, '[]'::jsonb);
+    r := r || 'FAIL|B cannot save content into A workout|saved'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'NOT_FOUND' then 'OK' else 'FAIL' end || '|B cannot save content into A workout|' || sqlerrm);
+  end;
+  select count(*) into n from public.workouts where user_id = ub and status = 'in_progress';
+  insert into public.workouts(status, started_at) values ('in_progress', now()) returning id into wk_b;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B starts a workout|prev=' || n);
+  begin
+    insert into public.workouts(status, started_at) values ('in_progress', now());
+    r := r || 'FAIL|B second in_progress workout is rejected|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23505' then 'OK' else 'FAIL' end || '|B second in_progress workout is rejected|' || sqlerrm);
+  end;
+  begin
+    perform public.save_workout_content(wk_b, jsonb_build_array(jsonb_build_object('exercise_id', ex_a, 'sets', '[]'::jsonb)));
+    r := r || 'FAIL|B cannot use A exercise in own workout|saved'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'EXERCISE_NOT_AVAILABLE' then 'OK' else 'FAIL' end || '|B cannot use A exercise in own workout|' || sqlerrm);
+  end;
+  begin
+    insert into public.workout_templates(name) values ('Шаблон Б') returning id into tp_b;
+    insert into public.template_exercises(template_id, exercise_id) values (tp_b, ex_a);
+    r := r || 'FAIL|B cannot use A exercise in own template|inserted'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'EXERCISE_NOT_AVAILABLE' then 'OK' else 'FAIL' end || '|B cannot use A exercise in own template|' || sqlerrm);
+  end;
+  insert into public.workout_templates(name) values ('Шаблон Б') returning id into tp_b;
+  perform public.save_template_content(tp_b, jsonb_build_array(jsonb_build_object('exercise_id', ex_sys, 'target_sets', 4, 'target_reps', 10)));
+  select count(*) into n from public.template_exercises where template_id = tp_b and user_id = ub and target_sets = 4;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|B saves own template content|rows=' || n);
+  perform public.save_workout_content(wk_b, jsonb_build_array(
+    jsonb_build_object('exercise_id', ex_sys, 'sets', jsonb_build_array(
+      jsonb_build_object('reps', 8, 'weight_kg', 60, 'is_done', true),
+      jsonb_build_object('reps', null, 'weight_kg', 60))),
+    jsonb_build_object('exercise_id', ex_b, 'sets', jsonb_build_array(
+      jsonb_build_object('duration_sec', 1800, 'distance_m', 5000)))));
+  select count(*) into n from public.workout_sets s join public.workout_exercises we on we.id = s.workout_exercise_id where we.workout_id = wk_b;
+  r := r || (case when n = 2 then 'OK' else 'FAIL' end || '|save_workout_content skips empty sets|sets=' || n);
+  update public.workouts set status = 'completed', duration_min = 45, finished_at = now() where id = wk_b;
+  select count(*) into n from public.exercise_history(array[ex_sys, ex_b], 5);
+  r := r || (case when n = 2 then 'OK' else 'FAIL' end || '|B exercise_history shows own completed|rows=' || n);
+  begin
+    delete from public.exercises where id = ex_b;
+    r := r || 'FAIL|B cannot delete own used exercise|deleted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23503' then 'OK' else 'FAIL' end || '|B cannot delete own used exercise|' || sqlerrm);
+  end;
+  update public.exercises set is_archived = true where id = ex_b;
+  get diagnostics n = row_count;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|B can archive own exercise|rows=' || n);
+  begin
+    update public.workouts set user_id = ua where id = wk_b;
+    r := r || 'FAIL|B cannot move own workout to A|updated'::text;
+  exception when others then r := r || ('OK|B cannot move own workout to A|' || sqlerrm); end;
+  begin
+    update public.workouts set created_at = now() - interval '1 year' where id = wk_b;
+    r := r || 'FAIL|B cannot change workout created_at|updated'::text;
+  exception when others then r := r || ('OK|B cannot change workout created_at|' || sqlerrm); end;
+  begin
+    update public.exercises set user_id = null where id = ex_b;
+    r := r || 'FAIL|B cannot turn own exercise into system|updated'::text;
+  exception when others then r := r || ('OK|B cannot turn own exercise into system|' || sqlerrm); end;
   execute 'reset role';
 
   -- ===== Админ А =====
@@ -269,6 +550,12 @@ begin
   exception when others then r := r || ('OK|admin cannot call owner bootstrap via API role|' || sqlerrm); end;
   perform public.admin_set_user_blocked(ub, true);
   r := r || 'OK|admin blocks B|'::text;
+  select count(*) into n from public.workouts where user_id = ub;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot read B workouts|rows=' || n);
+  select count(*) into n from public.exercises where user_id = ub;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot read B exercises|rows=' || n);
+  select (select count(*) from public.workout_sets where user_id = ub) + (select count(*) from public.workout_templates where user_id = ub) into n;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot read B sets and templates|rows=' || n);
   execute 'reset role';
 
   select (banned_until > now() + interval '50 years') into ok from auth.users where id = ub;
@@ -292,6 +579,16 @@ begin
     insert into public.weight_entries(weight_kg) values (70);
     r := r || 'FAIL|blocked B cannot add weight|inserted'::text;
   exception when others then r := r || ('OK|blocked B cannot add weight|' || sqlerrm); end;
+  select (select count(*) from public.workouts) + (select count(*) from public.workout_sets)
+       + (select count(*) from public.workout_templates) + (select count(*) from public.workout_exercises)
+       + (select count(*) from public.template_exercises) into n;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B sees no own workouts|rows=' || n);
+  select count(*) into n from public.exercises;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B sees no exercises (even system)|rows=' || n);
+  begin
+    insert into public.workouts(status, planned_date) values ('planned', current_date);
+    r := r || 'FAIL|blocked B cannot add workout|inserted'::text;
+  exception when others then r := r || ('OK|blocked B cannot add workout|' || sqlerrm); end;
   execute 'reset role';
 
   -- ===== Аноним =====
@@ -319,6 +616,26 @@ begin
     perform public.create_invitation(null, null, 7);
     r := r || 'FAIL|anon cannot create invitations|created'::text;
   exception when others then r := r || ('OK|anon cannot create invitations|' || sqlerrm); end;
+  begin
+    perform count(*) from public.exercises;
+    r := r || 'FAIL|anon cannot read exercises|read ok'::text;
+  exception when others then r := r || ('OK|anon cannot read exercises|' || sqlerrm); end;
+  begin
+    perform count(*) from public.workouts;
+    r := r || 'FAIL|anon cannot read workouts|read ok'::text;
+  exception when others then r := r || ('OK|anon cannot read workouts|' || sqlerrm); end;
+  begin
+    perform count(*) from public.workout_sets;
+    r := r || 'FAIL|anon cannot read sets|read ok'::text;
+  exception when others then r := r || ('OK|anon cannot read sets|' || sqlerrm); end;
+  begin
+    perform count(*) from public.workout_templates;
+    r := r || 'FAIL|anon cannot read templates|read ok'::text;
+  exception when others then r := r || ('OK|anon cannot read templates|' || sqlerrm); end;
+  begin
+    perform public.save_workout_content(wk_a, '[]'::jsonb);
+    r := r || 'FAIL|anon cannot call save_workout_content|called'::text;
+  exception when others then r := r || ('OK|anon cannot call save_workout_content|' || sqlerrm); end;
   execute 'reset role';
 
   -- Уборка
@@ -330,6 +647,15 @@ begin
        + (select count(*) from public.body_measurements where user_id in (ua, ub)) into n;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|cascade delete cleans weights and measurements|left=' || n);
 
+  select (select count(*) from public.exercises where user_id in (ua, ub))
+       + (select count(*) from public.workouts where user_id in (ua, ub))
+       + (select count(*) from public.workout_exercises where user_id in (ua, ub))
+       + (select count(*) from public.workout_sets where user_id in (ua, ub))
+       + (select count(*) from public.workout_templates where user_id in (ua, ub))
+       + (select count(*) from public.template_exercises where user_id in (ua, ub)) into n;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|cascade delete cleans workouts, exercises, templates|left=' || n);
+  select count(*) into n from public.exercises where user_id is null;
+  r := r || (case when n >= 40 then 'OK' else 'FAIL' end || '|system exercises survive user deletion|count=' || n);
   insert into t_results(check_name, ok, detail)
   select split_part(x, '|', 2), split_part(x, '|', 1) = 'OK', split_part(x, '|', 3) from unnest(r) as x;
 end $$;
