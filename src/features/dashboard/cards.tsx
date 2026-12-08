@@ -3,6 +3,7 @@ import type { IconType } from 'react-icons'
 import { LuCalendarClock, LuDumbbell, LuFileText, LuHistory, LuMedal, LuScale, LuTarget, LuTrendingUp } from 'react-icons/lu'
 import { Card, SoonBadge } from '@/components/ui'
 import { ActiveGoalsCard } from './goalCards'
+import { RecentRecordsCard } from './recordCards'
 import { CurrentWeightCard, WeightChangeCard } from './weightCards'
 import { NextWorkoutCard, RecentWorkoutsCard, WeeklyWorkoutsCard } from './workoutCards'
 
@@ -38,7 +39,6 @@ function WideEmpty({ title, icon: Icon, text }: { title: string; icon: IconType;
   )
 }
 
-const RecentRecordsCard = () => <WideEmpty title="Последние рекорды" icon={LuMedal} text="Личные рекорды появятся после первых тренировок." />
 const WeeklyReportCard = () => <WideEmpty title="Еженедельный отчёт" icon={LuFileText} text="Отчёт сформируется после первой недели с данными." />
 
 export const DASHBOARD_CARDS: DashboardCardDef[] = [

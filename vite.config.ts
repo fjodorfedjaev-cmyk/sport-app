@@ -31,5 +31,14 @@ export default defineConfig({
   build: {
     target: 'es2020',
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        // Библиотеки — отдельными файлами: меньше основной файл, и они дольше остаются в кэше браузера
+        manualChunks: {
+          react: ['react', 'react-dom', 'react-dom/client'],
+          supabase: ['@supabase/supabase-js'],
+        },
+      },
+    },
   },
 })
