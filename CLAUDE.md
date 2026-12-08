@@ -31,6 +31,7 @@ Supabase-проект: **ur-boga**, id `zcnlpmklrtpubqfqhgwz`, регион eu-n
 - Тренировки: содержимое тренировки/шаблона (упражнения и подходы) пишется только одним вызовом `save_workout_content` / `save_template_content` (security invoker, RLS действует), не построчно. Время в базе — секунды, дистанция — метры, вес — кг.
 - Старт тренировки — только через `useActiveWorkout().openStart(preset)` (`features/workouts/ActiveWorkoutContext.tsx`): одно окно проверяет, нет ли уже идущей. Идущая тренировка одна (уникальный индекс), её черновик дублируется в localStorage.
 - Ссылки на упражнения/шаблоны/тренировки — только на свои или системные (составные FK + триггер `check_exercise_available`). Использованное упражнение не удаляется, только архив.
+- Цели: прогресс считается в одном месте — `GoalsProvider` (`features/goals/GoalsContext.tsx`), экраны берут его через `useGoals()`. Текущие значения — одним вызовом `goal_values` (security invoker); регулярность считается на клиенте. В базе цели в метрике: кг, метры, см; для кардио со временем `start_value`/`final_value` — секунды. Метки `start_value`/`reached_at` пишутся только если пустые (`syncGoalMarks`).
 - Интерфейс проверяется на временном моке `@/lib/supabase` (отдельный `vite --config`); временные файлы удалить до коммита.
 
 ## Дизайн
@@ -50,4 +51,4 @@ Mobile-first, тёмная палитра: фон #101010, карточки #1C1
 - Регистрация — только по приглашению (триггер `private.handle_new_user` на `auth.users`). Не включать публичную регистрацию.
 - Секретные ключи (`service_role`, `sb_secret_…`) — никогда в коде, `.env` и репозитории. В браузере только publishable-ключ.
 - После изменений в базе — прогнать `supabase/tests/security_checks.sql` (все строки `ok = true`) и `get_advisors`.
-- Предупреждения advisors про SECURITY DEFINER у `check_invitation`, `create_invitation`, `admin_*`, `delete_my_account` — ожидаемые (функции вызываются из приложения и сами проверяют права). «RLS без политик» у `invitations` — намеренно (доступ только через функции). Функции этапа 3 (`save_workout_content`, `save_template_content`, `exercise_history`) — security invoker, предупреждений давать не должны.
+- Предупреждения advisors про SECURITY DEFINER у `check_invitation`, `create_invitation`, `admin_*`, `delete_my_account` — ожидаемые (функции вызываются из приложения и сами проверяют права). «RLS без политик» у `invitations` — намеренно (доступ только через функции). Функции этапов 3–4 (`save_workout_content`, `save_template_content`, `exercise_history`, `goal_values`) — security invoker, предупреждений давать не должны.
