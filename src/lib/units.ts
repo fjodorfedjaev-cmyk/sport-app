@@ -8,9 +8,9 @@ const KG_PER_LB = 0.45359237
 const KM_PER_MI = 1.609344
 
 export const UNIT_LABEL = {
-  weight: { kg: 'кг', lb: 'фунт' } satisfies Record<WeightUnit, string>,
-  length: { cm: 'см', in: 'дюйм' } satisfies Record<LengthUnit, string>,
-  distance: { km: 'км', mi: 'миля' } satisfies Record<DistanceUnit, string>,
+  weight: { kg: 'кг', lb: 'lb' } satisfies Record<WeightUnit, string>,
+  length: { cm: 'см', in: 'in' } satisfies Record<LengthUnit, string>,
+  distance: { km: 'км', mi: 'mi' } satisfies Record<DistanceUnit, string>,
 }
 
 const round = (v: number, digits = 1) => Math.round(v * 10 ** digits) / 10 ** digits

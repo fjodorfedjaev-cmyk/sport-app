@@ -116,7 +116,14 @@ function Sheet({ preset, onClose }: { preset: StartPreset | null; onClose: () =>
           <p>
             <b>{name}</b> <span className="muted">· {what}</span>
           </p>
-          <p className="muted">Таймер запустится сразу. Подходы заполнятся по {preset.kind === 'template' ? 'целям шаблона' : 'прошлой тренировке'} — их можно менять.</p>
+          <p className="muted">
+            Таймер запустится сразу.{' '}
+            {preset.kind === 'template' || (preset.kind === 'planned' && preset.workout.template_id)
+              ? 'Подходы заполнятся по целям шаблона — их можно менять.'
+              : preset.kind === 'repeat'
+                ? 'Подходы заполнятся по прошлой тренировке — их можно менять.'
+                : 'Упражнения добавите по ходу тренировки.'}
+          </p>
         </div>
       </Modal>
     )

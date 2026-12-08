@@ -1115,12 +1115,16 @@
   .workout-bar--sidebar {
     flex-direction: row;
     padding: 0 var(--sp-3);
-    font-size: var(--fs-md);
+    font-size: var(--fs-sm);
     text-align: left;
   }
   .workout-bar--sidebar .workout-bar__dot,
   .workout-bar--sidebar .workout-bar__text {
     display: block;
+  }
+  /* В узкой боковой панели иконка лишняя: место под «Тренировка идёт» */
+  .workout-bar--sidebar .workout-bar__icon {
+    display: none;
   }
 }
 

@@ -87,10 +87,8 @@ function LogForm({ workout }: { workout: WorkoutDetail | null }) {
       <PageHeader title={workout ? 'Изменить тренировку' : 'Прошедшая тренировка'} />
       <div className="form-stack">
         <TextField label="Название" value={title} maxLength={TITLE_MAX} placeholder="Тренировка" onChange={(e) => setTitle(e.target.value)} autoComplete="off" />
-        <div className="form-row">
-          <DateTimeField value={when} onChange={setWhen} timeZone={timeZone} error={errors.when} />
-          <TextField label="Длительность" inputMode="numeric" suffix="мин" value={minutes} onChange={(e) => setMinutes(e.target.value)} error={errors.minutes} />
-        </div>
+        <DateTimeField value={when} onChange={setWhen} timeZone={timeZone} error={errors.when} />
+        <TextField label="Длительность" inputMode="numeric" suffix="мин" value={minutes} onChange={(e) => setMinutes(e.target.value)} error={errors.minutes} />
         <TextField label="Заметка" value={note} maxLength={NOTE_MAX} onChange={(e) => setNote(e.target.value)} hint={`Необязательно, до ${NOTE_MAX} символов`} autoComplete="off" />
       </div>
 
