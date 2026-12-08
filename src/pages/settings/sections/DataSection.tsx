@@ -12,11 +12,13 @@ import { listExercises } from '@/services/exercises.service'
 import { listTemplates } from '@/services/templates.service'
 import { listCompletedWorkouts, listPlannedWorkouts } from '@/services/workouts.service'
 import { listGoals } from '@/services/goals.service'
+import { goalTitle } from '@/features/goals/meta'
 
 const CONFIRM_WORD = 'УДАЛИТЬ'
 
 export function DataSection() {
   const { email, profile, settings, access, signOut } = useAccount()
+  const units = { weight: settings.weight_unit, distance: settings.distance_unit, length: settings.length_unit }
   const toast = useToast()
   const [open, setOpen] = useState(false)
   const [word, setWord] = useState('')
@@ -63,7 +65,11 @@ export function DataSection() {
         exercises: t.exercises.map(({ exercise, ...rest }) => ({ ...rest, exercise: exercise.name })),
       })),
       own_exercises: exercises.filter((e) => e.user_id !== null).map(({ user_id: _u, ...e }) => e),
-      goals: goals.map(({ exercise, ...g }) => ({ ...g, exercise: exercise?.name ?? null })),
+      goals: goals.map((g) => {
+        const { exercise, ...rest } = g
+        // title — как видно в приложении; own_title — своё название (null — собирается автоматически)
+        return { ...rest, title: goalTitle(g, units), own_title: g.title, exercise: exercise?.name ?? null }
+      }),
     }
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)

@@ -159,3 +159,8 @@ export function autoTitle(
   }
   return title.length > 80 ? `${title.slice(0, 79)}…` : title
 }
+
+/** Название цели для показа: своё, если задано, иначе автоматическое в текущих единицах. */
+export function goalTitle(g: Goal, units: GoalUnits): string {
+  return g.title ?? autoTitle(g, g.exercise?.name ?? null, units)
+}

@@ -5,7 +5,7 @@ import { Link, navigate } from '@/app/router'
 import { Badge, Button, ButtonLink, ConfirmDialog, ErrorState, PageHeader, PageSkeleton, useToast } from '@/components/ui'
 import { GoalProgressBar, deadlineText, goalDurationText, progressNote } from '@/features/goals/GoalCard'
 import { useGoals, useGoalUnits } from '@/features/goals/GoalsContext'
-import { GOAL_TYPE_META, describeTarget, formatGoalValue } from '@/features/goals/meta'
+import { GOAL_TYPE_META, describeTarget, formatGoalValue, goalTitle } from '@/features/goals/meta'
 import { useWorkoutPrefs } from '@/features/workouts/useUnits'
 import { dayKey, formatDayLabel } from '@/lib/dates'
 import { errorMessage } from '@/lib/errors'
@@ -60,7 +60,7 @@ export default function GoalDetailPage({ params }: PageProps) {
       <Link to={back} className="back-link">
         <LuArrowLeft size={16} /> {active ? 'Активные цели' : 'Завершённые цели'}
       </Link>
-      <PageHeader title={goal.title} subtitle={`${meta.label} · ${describeTarget(goal, units)}${goal.exercise?.is_archived ? ' · упражнение в архиве' : ''}`} />
+      <PageHeader title={goalTitle(goal, units)} subtitle={`${meta.label} · ${describeTarget(goal, units)}${goal.exercise?.is_archived ? ' · упражнение в архиве' : ''}`} />
 
       {(goal.reached_at || !active || deadline?.passed) && (
         <div className="goal-card__badges">
@@ -72,7 +72,7 @@ export default function GoalDetailPage({ params }: PageProps) {
 
       {active && (
         <div className="goal-detail__progress">
-          <GoalProgressBar pct={p?.pct ?? null} label={`Прогресс цели «${goal.title}»`} />
+          <GoalProgressBar pct={p?.pct ?? null} label={`Прогресс цели «${goalTitle(goal, units)}»`} />
           <div className="goal-card__row">
             <span className="muted">{note ?? (p?.pct === null || p?.pct === undefined ? 'Процент появится, когда будет стартовое значение' : 'Прогресс')}</span>
             <span className="goal-card__pct num">{p?.pct === null || p?.pct === undefined ? '' : `${p.pct}%`}</span>

@@ -211,9 +211,9 @@ function FieldsStep({ type, goal, onChangeType }: { type: GoalType; goal: Goal |
     measurement_field: type === 'measurement' ? field : null,
   }
   const suggested = draft.targetMetric !== null ? autoTitle(goalShape, exercise?.name ?? null, units) : ''
-  const originalAuto = goal ? autoTitle(goal, goal.exercise?.name ?? null, units) : ''
+  // Своё название — только если его ввели вручную; иначе title = null и оно собирается на лету
   const [title, setTitle] = useState(goal?.title ?? '')
-  const [titleTouched, setTitleTouched] = useState(goal ? goal.title !== originalAuto : false)
+  const [titleTouched, setTitleTouched] = useState(goal ? goal.title !== null : false)
   const shownTitle = titleTouched ? title : suggested
 
   const preview = useAsync(
@@ -255,6 +255,7 @@ function FieldsStep({ type, goal, onChangeType }: { type: GoalType; goal: Goal |
     if (!finalTitle || finalTitle.length > TITLE_MAX) next.title = `Название — от 1 до ${TITLE_MAX} символов.`
     setErrors(next)
     if (Object.keys(next).length || v === null) return
+    const ownTitle = titleTouched && finalTitle !== suggested ? finalTitle : null
 
     setBusy(true)
     try {
@@ -264,7 +265,7 @@ function FieldsStep({ type, goal, onChangeType }: { type: GoalType; goal: Goal |
       if (!goal) {
         const created = await createGoal({
           type,
-          title: finalTitle,
+          title: ownTitle,
           exercise_id: needsExercise ? (exercise?.id ?? null) : null,
           measurement_field: type === 'measurement' ? field : null,
           target_value: v,
@@ -284,7 +285,7 @@ function FieldsStep({ type, goal, onChangeType }: { type: GoalType; goal: Goal |
         await updateGoal(
           goal.id,
           {
-            title: finalTitle,
+            title: ownTitle,
             target_value: v,
             target_reps: draft.reps,
             target_duration_sec: draft.durationSec,

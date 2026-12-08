@@ -1,12 +1,14 @@
 import { LuPlus, LuTarget } from 'react-icons/lu'
 import { navigate } from '@/app/router'
 import { Button } from '@/components/ui'
-import { useGoals } from '@/features/goals/GoalsContext'
+import { useGoals, useGoalUnits } from '@/features/goals/GoalsContext'
+import { goalTitle } from '@/features/goals/meta'
 import { LOADING_VALUE, MetricShell, RetryHint } from './weightCards'
 
 /** Плитка «Активные цели»: сколько целей и какая ближе всего к выполнению. */
 export function ActiveGoalsCard() {
   const { goals, progress, error, reload } = useGoals()
+  const units = useGoalUnits()
   const title = 'Активные цели'
   if (!goals && error) return <MetricShell title={title} icon={LuTarget} value="—" empty hint={<RetryHint onRetry={() => void reload()} />} />
   if (!goals) return <MetricShell title={title} icon={LuTarget} value={LOADING_VALUE} hint="Загрузка…" />
@@ -32,6 +34,6 @@ export function ActiveGoalsCard() {
     .filter((x) => x.pct !== null)
     .sort((a, b) => Number(a.reached) - Number(b.reached) || (b.pct ?? 0) - (a.pct ?? 0))
   const top = ranked[0]
-  const hint = top ? `${top.g.title} — ${top.pct}%` : 'Прогресс появится с первыми записями'
+  const hint = top ? `${goalTitle(top.g, units)} — ${top.pct}%` : 'Прогресс появится с первыми записями'
   return <MetricShell title={title} icon={LuTarget} to="/goals/active" value={active.length} hint={<span className="metric-card__clamp">{hint}</span>} />
 }

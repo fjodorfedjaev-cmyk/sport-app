@@ -7,7 +7,7 @@ import { dayKeyFromNumber, dayNumber, dayStartIso, todayKey } from '@/lib/dates'
 import { errorMessage } from '@/lib/errors'
 import { answerReachLater, completeGoal, getGoalValues, listCompletedWorkoutStarts, listGoals, syncGoalMarks, type GoalValueSpec } from '@/services/goals.service'
 import type { Goal } from '@/types/models'
-import { formatGoalValue, isTimedCardio, type GoalUnits } from './meta'
+import { formatGoalValue, goalTitle, isTimedCardio, type GoalUnits } from './meta'
 import { computeProgress, frequencyStats, FREQUENCY_LOOKBACK_WEEKS, type GoalProgress } from './progress'
 
 // Цели и их прогресс для всего приложения: раздел «Цели», плитка на главной и окно
@@ -165,7 +165,7 @@ function ReachPrompt({ goals, progress }: { goals: Goal[] | null; progress: Map<
         <span className="goal-reached__icon" aria-hidden="true">
           <LuTrophy size={28} />
         </span>
-        <p className="goal-reached__title">{goal.title}</p>
+        <p className="goal-reached__title">{goalTitle(goal, units)}</p>
         {p?.current !== null && p?.current !== undefined && <p className="muted">Сейчас: {formatGoalValue(goal, p.current, units)}</p>}
         <p>Завершить цель?</p>
         <p className="muted">«Пока нет» — цель останется в активных с меткой «Достигнута», больше спрашивать не будем.</p>

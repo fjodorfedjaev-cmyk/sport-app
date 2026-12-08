@@ -239,7 +239,8 @@ export type GoalStatus = 'active' | 'completed'
 export interface Goal {
   id: string
   type: GoalType
-  title: string
+  /** null — название собирается автоматически в текущих единицах (goalTitle). */
+  title: string | null
   exercise_id: string | null
   measurement_field: MeasurementField | null
   target_value: number
@@ -259,7 +260,7 @@ export interface Goal {
 
 export interface GoalInput {
   type: GoalType
-  title: string
+  title: string | null
   exercise_id: string | null
   measurement_field: MeasurementField | null
   target_value: number

@@ -5,7 +5,7 @@ import { dayKey, dayNumber, formatDayLabel } from '@/lib/dates'
 import { formatDistance } from '@/features/workouts/meta'
 import { plural } from '@/lib/format'
 import type { Goal } from '@/types/models'
-import { GOAL_TYPE_META, formatGoalValue, isTimedCardio, type GoalUnits } from './meta'
+import { GOAL_TYPE_META, formatGoalValue, goalTitle, isTimedCardio, type GoalUnits } from './meta'
 import { deadlineInfo, type GoalProgress } from './progress'
 
 /** Полоса прогресса: акцентный цвет без градиентов. */
@@ -60,7 +60,7 @@ export function ActiveGoalCard({ goal, progress, units, timeZone }: { goal: Goal
         <span className="goal-card__icon" aria-hidden="true">
           <meta.icon size={18} />
         </span>
-        <span className="goal-card__title">{goal.title}</span>
+        <span className="goal-card__title">{goalTitle(goal, units)}</span>
         <LuChevronRight size={18} aria-hidden="true" className="goal-card__chev" />
       </span>
       {(goal.reached_at || deadline?.passed) && (
@@ -69,7 +69,7 @@ export function ActiveGoalCard({ goal, progress, units, timeZone }: { goal: Goal
           {deadline?.passed && !goal.reached_at && <Badge tone="warning">Срок прошёл</Badge>}
         </span>
       )}
-      <GoalProgressBar pct={pct} label={`Прогресс цели «${goal.title}»`} />
+      <GoalProgressBar pct={pct} label={`Прогресс цели «${goalTitle(goal, units)}»`} />
       <span className="goal-card__row">
         <span className="goal-card__values num">
           {current} <span className="goal-card__arrow">→</span> {target}
@@ -92,7 +92,7 @@ export function CompletedGoalCard({ goal, units, timeZone }: { goal: Goal; units
         <span className="goal-card__icon" aria-hidden="true">
           <meta.icon size={18} />
         </span>
-        <span className="goal-card__title">{goal.title}</span>
+        <span className="goal-card__title">{goalTitle(goal, units)}</span>
         <LuChevronRight size={18} aria-hidden="true" className="goal-card__chev" />
       </span>
       <span className="goal-card__sub">

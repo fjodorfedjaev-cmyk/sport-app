@@ -41,7 +41,7 @@ export async function getGoal(id: string): Promise<Goal> {
 }
 
 export async function createGoal(input: GoalInput): Promise<Goal> {
-  const { data, error } = await supabase.from('goals').insert({ ...input, title: input.title.trim() }).select(COLUMNS).single()
+  const { data, error } = await supabase.from('goals').insert({ ...input, title: input.title?.trim() || null }).select(COLUMNS).single()
   if (error) throw goalError(error)
   emitDataChange('goals')
   return normalize(data as unknown as Goal)
@@ -60,7 +60,7 @@ async function patch(id: string, values: Record<string, unknown>, notify = true)
  */
 export async function updateGoal(id: string, update: GoalUpdate, targetChanged: boolean): Promise<void> {
   const values: Record<string, unknown> = { ...update }
-  if (typeof update.title === 'string') values.title = update.title.trim()
+  if ('title' in update) values.title = update.title?.trim() || null
   if (targetChanged) {
     values.reached_at = null
     values.reach_prompt_answered = false
