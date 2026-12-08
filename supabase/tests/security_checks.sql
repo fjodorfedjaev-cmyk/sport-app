@@ -14,7 +14,7 @@ declare
   tok_d text := encode(extensions.gen_random_bytes(24),'hex');
   ua uuid := gen_random_uuid();
   ub uuid := gen_random_uuid();
-  n int; j jsonb; t text; ok boolean;
+  n int; m int; j jsonb; t text; ok boolean;
   total_users int;
   wa uuid; wb uuid; ma uuid; mb uuid;
   ex_sys uuid; ex_a uuid; ex_b uuid; tp_a uuid; tp_b uuid; tp_x uuid; te_a uuid;
@@ -224,7 +224,15 @@ begin
   insert into public.goals(user_id, type, title, target_value) values (ua, 'body_weight', '  Вес 75 кг  ', 75) returning id into gl_a;
   select count(*) into n from public.goals where id = gl_a and title = 'Вес 75 кг' and status = 'active' and not reach_prompt_answered;
   r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|goal created with trimmed title and defaults|rows=' || n);
-  insert into public.goals(user_id, type, title, exercise_id, target_value, target_reps) values (ua, 'exercise_weight', 'Своё 100 × 5', ex_a, 100, 5);
+  insert into public.goals(user_id, type, title, exercise_id, target_value, target_reps) values (ua, 'exercise_weight', null, ex_a, 100, 5);
+  select count(*) into n from public.goals where user_id = ua and exercise_id = ex_a and title is null;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|goal without own title keeps title null (auto)|rows=' || n);
+  begin
+    insert into public.goals(user_id, type, title, target_value) values (ua, 'body_weight', '   ', 75);
+    r := r || 'FAIL|blank goal title is rejected|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|blank goal title is rejected|' || sqlerrm);
+  end;
   r := r || 'OK|exercise_weight goal with own weight_reps exercise|'::text;
   select id into ex_reps from public.exercises where user_id is null and name = 'Подтягивания';
   insert into public.goals(user_id, type, title, exercise_id, target_value) values (ua, 'exercise_reps', 'Подтягивания 20', ex_reps, 20);
@@ -673,6 +681,22 @@ begin
     jsonb_build_object('key', '5', 'type', 'body_weight'),
     jsonb_build_object('key', '6', 'type', 'exercise_weight', 'exercise_id', ex_a))) g;
   r := r || (case when t = '5000,1800,60,null,71,null' then 'OK' else 'FAIL' end || '|goal_values uses only own completed data|' || coalesce(t, 'null'));
+  -- Б и аналитика: только свои завершённые данные
+  select concat_ws(',', a.workouts, a.duration_min, trim_scale(a.tonnage_kg), trim_scale(a.distance_m),
+                   coalesce(trim_scale(a.weight_last)::text, 'null'), coalesce(trim_scale(a.weight_before)::text, 'null'))
+    into t from public.analytics_summary(now() - interval '7 days', now() + interval '1 day') a;
+  r := r || (case when t = '1,45,480,5000,71,null' then 'OK' else 'FAIL' end || '|B analytics_summary uses only own completed data|' || coalesce(t, 'null'));
+  select count(*), count(*) filter (where e.exercise_id = ex_a) into n, m from public.analytics_exercises() e;
+  r := r || (case when n = 2 and m = 0 then 'OK' else 'FAIL' end || '|B analytics_exercises lists only own data|rows=' || n || ' of A=' || m);
+  select count(*) into n from public.exercise_sessions(ex_a, null);
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B exercise_sessions shows nothing of A|rows=' || n);
+  select concat_ws(',', trim_scale(x.best_weight), trim_scale(x.tonnage), x.max_reps, trim_scale(round(x.best_e1rm, 1))) into t
+    from public.exercise_sessions(ex_sys, null) x;
+  r := r || (case when t = '60,480,8,76' then 'OK' else 'FAIL' end || '|B exercise_sessions: best weight, tonnage, reps, e1rm|' || coalesce(t, 'null'));
+  select count(*), count(*) filter (where x.workout_id <> wk_b) into n, m from public.personal_records() x;
+  r := r || (case when n = 7 and m = 0 then 'OK' else 'FAIL' end || '|B personal_records only from own workouts|rows=' || n || ' foreign=' || m);
+  select trim_scale(x.value)::text into t from public.personal_records() x where x.exercise_id = ex_b and x.record = 'best_pace';
+  r := r || (case when t = '360' then 'OK' else 'FAIL' end || '|B best pace = 6:00 per km|' || coalesce(t, 'null'));
   execute 'reset role';
 
   -- ===== Админ А =====
@@ -721,6 +745,13 @@ begin
     jsonb_build_object('key', '2', 'type', 'cardio', 'exercise_id', ex_b),
     jsonb_build_object('key', '3', 'type', 'measurement', 'measurement_field', 'waist_cm'))) g;
   r := r || (case when t = '80,null,85' then 'OK' else 'FAIL' end || '|A goal_values: own weight, nothing of B|' || coalesce(t, 'null'));
+  select concat_ws(',', a.workouts, a.duration_min, trim_scale(a.tonnage_kg), trim_scale(a.distance_m), coalesce(trim_scale(a.weight_last)::text, 'null'))
+    into t from public.analytics_summary(now() - interval '7 days', now() + interval '1 day') a;
+  r := r || (case when t = '1,60,480,0,80' then 'OK' else 'FAIL' end || '|admin analytics_summary: own data only|' || coalesce(t, 'null'));
+  select count(*) into n from public.personal_records() x where x.workout_id = wk_b or x.exercise_id = ex_b;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin personal_records: nothing of B|rows=' || n);
+  select count(*) into n from public.exercise_sessions(ex_b, null);
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin exercise_sessions: nothing of B|rows=' || n);
   execute 'reset role';
 
   select (banned_until > now() + interval '50 years') into ok from auth.users where id = ub;
@@ -758,6 +789,12 @@ begin
   exception when others then r := r || ('OK|blocked B cannot add goal|' || sqlerrm); end;
   select count(*) into n from public.goal_values(jsonb_build_array(jsonb_build_object('key', '1', 'type', 'cardio', 'exercise_id', ex_b))) g where g.value is not null;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B goal_values returns nothing|rows=' || n);
+  select concat_ws(',', a.workouts, trim_scale(a.tonnage_kg), trim_scale(a.distance_m), coalesce(a.weight_last::text, 'null')) into t
+    from public.analytics_summary(now() - interval '7 days', now() + interval '1 day') a;
+  r := r || (case when t = '0,0,0,null' then 'OK' else 'FAIL' end || '|blocked B analytics_summary is empty|' || coalesce(t, 'null'));
+  select (select count(*) from public.personal_records()) + (select count(*) from public.analytics_exercises())
+       + (select count(*) from public.exercise_sessions(ex_sys, null)) into n;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B records/exercises/sessions are empty|rows=' || n);
   begin
     insert into public.workouts(status, planned_date) values ('planned', current_date);
     r := r || 'FAIL|blocked B cannot add workout|inserted'::text;
@@ -813,6 +850,22 @@ begin
     perform count(*) from public.goal_values('[]'::jsonb);
     r := r || 'FAIL|anon cannot call goal_values|called'::text;
   exception when others then r := r || ('OK|anon cannot call goal_values|' || sqlerrm); end;
+  begin
+    perform count(*) from public.analytics_summary(now() - interval '1 year', now());
+    r := r || 'FAIL|anon cannot call analytics_summary|called'::text;
+  exception when others then r := r || ('OK|anon cannot call analytics_summary|' || sqlerrm); end;
+  begin
+    perform count(*) from public.personal_records();
+    r := r || 'FAIL|anon cannot call personal_records|called'::text;
+  exception when others then r := r || ('OK|anon cannot call personal_records|' || sqlerrm); end;
+  begin
+    perform count(*) from public.exercise_sessions(ex_sys, null);
+    r := r || 'FAIL|anon cannot call exercise_sessions|called'::text;
+  exception when others then r := r || ('OK|anon cannot call exercise_sessions|' || sqlerrm); end;
+  begin
+    perform count(*) from public.analytics_exercises();
+    r := r || 'FAIL|anon cannot call analytics_exercises|called'::text;
+  exception when others then r := r || ('OK|anon cannot call analytics_exercises|' || sqlerrm); end;
   begin
     perform public.save_workout_content(wk_a, '[]'::jsonb);
     r := r || 'FAIL|anon cannot call save_workout_content|called'::text;
