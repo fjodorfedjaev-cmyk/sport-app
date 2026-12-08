@@ -280,3 +280,58 @@ export interface GoalValue {
   value_at: string | null
   last_at: string | null
 }
+
+// ---------- Аналитика и рекорды (этап 5). Единицы как в базе: кг, метры, секунды. ----------
+
+export interface AnalyticsSummary {
+  workouts: number
+  duration_min: number
+  tonnage_kg: number
+  distance_m: number
+  /** Последнее взвешивание внутри периода. */
+  weight_last: number | null
+  /** Последнее взвешивание до начала периода. */
+  weight_before: number | null
+}
+
+export interface AnalyticsExercise {
+  exercise_id: string
+  name: string
+  kind: ExerciseKind
+  tracking: ExerciseTracking
+  is_archived: boolean
+  sessions: number
+  last_at: string
+}
+
+export interface ExerciseSession {
+  workout_id: string
+  started_at: string
+  title: string | null
+  best_weight: number | null
+  best_e1rm: number | null
+  tonnage: number
+  max_reps: number | null
+  best_duration: number | null
+  total_distance: number
+  paired_duration: number | null
+  paired_distance: number | null
+  sets: SetValues[]
+}
+
+export type RecordKind = 'best_weight' | 'weight_3' | 'weight_5' | 'weight_10' | 'max_reps' | 'max_duration' | 'max_distance' | 'best_pace'
+
+export interface PersonalRecord {
+  exercise_id: string
+  exercise_name: string
+  tracking: ExerciseTracking
+  record: RecordKind
+  /** best_weight/weight_N — кг, max_reps — повторы, max_duration — сек, max_distance — м, best_pace — сек на км. */
+  value: number
+  reps: number | null
+  weight_kg: number | null
+  duration_sec: number | null
+  distance_m: number | null
+  workout_id: string
+  achieved_at: string
+}

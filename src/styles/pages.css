@@ -605,6 +605,13 @@
   stroke-linejoin: round;
   stroke-linecap: round;
 }
+.chart__bar {
+  fill: var(--c-accent);
+}
+.chart__bar.is-active {
+  stroke: var(--c-text);
+  stroke-width: 1.5;
+}
 .chart__dot {
   fill: var(--c-accent);
   stroke: var(--c-card);
@@ -628,6 +635,90 @@
 }
 .chart__readout b {
   color: var(--c-text);
+}
+
+/* ===================== Аналитика ===================== */
+.an-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+.an-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-3);
+}
+.an-toolbar > .field {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.an-toolbar__note {
+  font-size: var(--fs-sm);
+}
+.an-footnote {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+.an-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+.an-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--c-card);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+}
+.an-tile__label {
+  font-size: var(--fs-xs);
+  color: var(--c-text-2);
+}
+.an-tile__hint {
+  color: var(--c-text-3);
+}
+.an-tile__value {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.an-tile__value.is-empty {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+.an-tile__note {
+  font-size: var(--fs-xs);
+  color: var(--c-text-2);
+  overflow-wrap: anywhere;
+}
+.an-card-note {
+  font-size: var(--fs-sm);
+}
+.an-card-foot {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-xs);
+}
+.an-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.an-strong {
+  color: var(--c-text);
+  font-weight: 600;
+}
+@media (min-width: 768px) {
+  .an-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 /* История */

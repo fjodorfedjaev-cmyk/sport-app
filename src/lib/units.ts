@@ -47,3 +47,8 @@ export function distanceToM(value: number, unit: DistanceUnit) {
 export function weightForInput(kg: number, unit: WeightUnit) {
   return unit === 'kg' ? round(kg, 2) : round(kg / KG_PER_LB, 1)
 }
+
+/** Темп: секунды на километр (как считает база) → секунды на км или милю. */
+export function paceFromSecPerKm(secPerKm: number, unit: DistanceUnit) {
+  return unit === 'km' ? secPerKm : secPerKm * KM_PER_MI
+}

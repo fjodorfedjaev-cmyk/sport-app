@@ -111,3 +111,12 @@ export function plural(n: number, one: string, few: string, many: string) {
   if (b === 1) return one
   return many
 }
+
+/** Короткая длительность для подписей графиков и темпа: «1:40», «12:05», «1:02:07». */
+export function formatMinSec(totalSec: number): string {
+  const s = Math.max(0, Math.round(totalSec))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const sec = String(s % 60).padStart(2, '0')
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`
+}
