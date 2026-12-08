@@ -214,6 +214,14 @@ begin
   update public.exercises set is_archived = true where id = ex_a;
   get diagnostics n = row_count;
   r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|used own exercise can be archived|rows=' || n);
+  -- Избранное А: системное и своё упражнение
+  insert into public.exercise_favorites(user_id, exercise_id) values (ua, ex_sys), (ua, ex_a);
+  select count(*) into n from public.exercise_favorites where user_id = ua;
+  r := r || (case when n = 2 then 'OK' else 'FAIL' end || '|A can favorite system and own exercise|rows=' || n);
+  begin
+    insert into public.exercise_favorites(user_id, exercise_id) values (ua, ex_sys);
+    r := r || 'FAIL|exercise cannot be favorited twice|inserted'::text;
+  exception when unique_violation then r := r || 'OK|exercise cannot be favorited twice|unique'::text; end;
   insert into public.workout_templates(user_id, name) values (ua, 'Временный') returning id into tp_x;
   insert into public.workouts(user_id, status, planned_date, template_id) values (ua, 'planned', current_date, tp_x) returning id into wk_x;
   delete from public.workout_templates where id = tp_x;
@@ -630,6 +638,30 @@ begin
     r := r || 'FAIL|B cannot turn own exercise into system|updated'::text;
   exception when others then r := r || ('OK|B cannot turn own exercise into system|' || sqlerrm); end;
 
+  -- Б и избранное
+  select count(*) into n from public.exercise_favorites where user_id = ua;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot read A favorites|rows=' || n);
+  delete from public.exercise_favorites where user_id = ua;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot delete A favorites|rows=' || n);
+  begin
+    update public.exercise_favorites set user_id = ub where user_id = ua;
+    r := r || 'FAIL|B cannot update favorites|updated'::text;
+  exception when others then r := r || ('OK|B cannot update favorites|' || sqlerrm); end;
+  begin
+    insert into public.exercise_favorites(user_id, exercise_id) values (ua, ex_sys);
+    r := r || 'FAIL|B cannot insert favorite with A user_id|inserted'::text;
+  exception when others then r := r || ('OK|B cannot insert favorite with A user_id|' || sqlerrm); end;
+  begin
+    insert into public.exercise_favorites(exercise_id) values (ex_a);
+    r := r || 'FAIL|B cannot favorite A exercise|inserted'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'EXERCISE_NOT_AVAILABLE' then 'OK' else 'FAIL' end || '|B cannot favorite A exercise|' || sqlerrm);
+  end;
+  insert into public.exercise_favorites(exercise_id) values (ex_sys), (ex_b);
+  select count(*) into n from public.exercise_favorites;
+  r := r || (case when n = 2 then 'OK' else 'FAIL' end || '|B can favorite system and own exercise, sees only own|rows=' || n);
+
   -- Б и цели
   select count(*) into n from public.goals where user_id = ua;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot read A goals|rows=' || n);
@@ -710,6 +742,8 @@ begin
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot read B settings|rows=' || n);
   select count(*) into n from public.weight_entries where user_id = ub;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot read B weights|rows=' || n);
+  select count(*), count(*) filter (where user_id = ub) into n, m from public.exercise_favorites;
+  r := r || (case when n = 2 and m = 0 then 'OK' else 'FAIL' end || '|admin sees only own favorites|rows=' || n || ' of B=' || m);
   select count(*) into n from public.body_measurements where user_id = ub;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot read B measurements|rows=' || n);
   j := public.create_invitation(null, 'test', 7);
@@ -767,6 +801,15 @@ begin
   update public.profiles set display_name = 'x' where id = ub;
   get diagnostics n = row_count;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B cannot write|rows=' || n);
+  select count(*) into n from public.exercise_favorites;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B sees no favorites|rows=' || n);
+  begin
+    insert into public.exercise_favorites(exercise_id) values (ex_a);
+    r := r || 'FAIL|blocked B cannot add favorite|inserted'::text;
+  exception when others then r := r || ('OK|blocked B cannot add favorite|' || sqlerrm); end;
+  delete from public.exercise_favorites where exercise_id = ex_sys;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B cannot delete favorites|rows=' || n);
   select count(*) into n from public.weight_entries;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B sees no own weights|rows=' || n);
   select count(*) into n from public.body_measurements;
@@ -808,6 +851,10 @@ begin
     perform count(*) from public.profiles;
     r := r || 'FAIL|anon cannot read profiles|read ok'::text;
   exception when others then r := r || ('OK|anon cannot read profiles|' || sqlerrm); end;
+  begin
+    perform count(*) from public.exercise_favorites;
+    r := r || 'FAIL|anon cannot read favorites|read ok'::text;
+  exception when others then r := r || ('OK|anon cannot read favorites|' || sqlerrm); end;
   begin
     perform count(*) from public.weight_entries;
     r := r || 'FAIL|anon cannot read weights|read ok'::text;
@@ -890,6 +937,8 @@ begin
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|cascade delete cleans workouts, exercises, templates|left=' || n);
   select count(*) into n from public.goals where user_id in (ua, ub);
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|cascade delete cleans goals|left=' || n);
+  select count(*) into n from public.exercise_favorites where user_id in (ua, ub);
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|cascade delete cleans favorites|left=' || n);
   select count(*) into n from public.exercises where user_id is null;
   r := r || (case when n >= 40 then 'OK' else 'FAIL' end || '|system exercises survive user deletion|count=' || n);
   insert into t_results(check_name, ok, detail)
