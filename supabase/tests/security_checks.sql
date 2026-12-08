@@ -19,6 +19,7 @@ declare
   wa uuid; wb uuid; ma uuid; mb uuid;
   ex_sys uuid; ex_a uuid; ex_b uuid; tp_a uuid; tp_b uuid; tp_x uuid; te_a uuid;
   wk_a uuid; wk_b uuid; wk_x uuid; we_a uuid; st_a uuid;
+  gl_a uuid; gl_b uuid; ex_g uuid; ex_reps uuid;
   r text[] := '{}';
 begin
   insert into public.invitations(token_hash, role, note) values (private.hash_token(tok_a),'admin','test');
@@ -218,6 +219,111 @@ begin
   delete from public.workout_templates where id = tp_x;
   select count(*) into n from public.workouts where id = wk_x and template_id is null;
   r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|deleting template keeps workout (template_id = null)|rows=' || n);
+
+  -- ===== Цели: данные А и проверки значений =====
+  insert into public.goals(user_id, type, title, target_value) values (ua, 'body_weight', '  Вес 75 кг  ', 75) returning id into gl_a;
+  select count(*) into n from public.goals where id = gl_a and title = 'Вес 75 кг' and status = 'active' and not reach_prompt_answered;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|goal created with trimmed title and defaults|rows=' || n);
+  insert into public.goals(user_id, type, title, exercise_id, target_value, target_reps) values (ua, 'exercise_weight', 'Своё 100 × 5', ex_a, 100, 5);
+  r := r || 'OK|exercise_weight goal with own weight_reps exercise|'::text;
+  select id into ex_reps from public.exercises where user_id is null and name = 'Подтягивания';
+  insert into public.goals(user_id, type, title, exercise_id, target_value) values (ua, 'exercise_reps', 'Подтягивания 20', ex_reps, 20);
+  r := r || 'OK|exercise_reps goal with reps exercise|'::text;
+  begin
+    insert into public.goals(user_id, type, title, target_value) values (ua, 'exercise_weight', 'Без упражнения', 100);
+    r := r || 'FAIL|exercise goal requires exercise_id|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|exercise goal requires exercise_id|' || sqlerrm);
+  end;
+  begin
+    insert into public.goals(user_id, type, title, target_value, target_reps) values (ua, 'body_weight', 'Вес', 75, 5);
+    r := r || 'FAIL|target_reps only for exercise_weight|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|target_reps only for exercise_weight|' || sqlerrm);
+  end;
+  begin
+    insert into public.goals(user_id, type, title, target_value) values (ua, 'frequency', '3 в неделю', 3);
+    r := r || 'FAIL|frequency requires target_weeks|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|frequency requires target_weeks|' || sqlerrm);
+  end;
+  begin
+    insert into public.goals(user_id, type, title, target_value, target_weeks) values (ua, 'frequency', '2,5 в неделю', 2.5, 4);
+    r := r || 'FAIL|frequency target must be whole|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|frequency target must be whole|' || sqlerrm);
+  end;
+  begin
+    insert into public.goals(user_id, type, title, measurement_field, target_value) values (ua, 'measurement', 'Плохое поле', 'nose_cm', 10);
+    r := r || 'FAIL|measurement field must be one of 9 keys|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|measurement field must be one of 9 keys|' || sqlerrm);
+  end;
+  begin
+    insert into public.goals(user_id, type, title, target_value) values (ua, 'measurement', 'Без поля', 80);
+    r := r || 'FAIL|measurement goal requires field|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|measurement goal requires field|' || sqlerrm);
+  end;
+  begin
+    insert into public.goals(user_id, type, title, target_value) values (ua, 'body_weight', 'Вес 500', 500);
+    r := r || 'FAIL|goal target out of range is rejected|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|goal target out of range is rejected|' || sqlerrm);
+  end;
+  begin
+    insert into public.goals(user_id, type, title, exercise_id, target_value) values (ua, 'exercise_weight', 'Подтягивания 100 кг', ex_reps, 100);
+    r := r || 'FAIL|exercise_weight rejects reps-only exercise|inserted'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'GOAL_EXERCISE_MISMATCH' then 'OK' else 'FAIL' end || '|exercise_weight rejects reps-only exercise|' || sqlerrm);
+  end;
+  begin
+    insert into public.goals(user_id, type, title, exercise_id, target_value) values (ua, 'cardio', 'Жим 5 км', ex_sys, 5000);
+    r := r || 'FAIL|cardio goal rejects strength exercise|inserted'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'GOAL_EXERCISE_MISMATCH' then 'OK' else 'FAIL' end || '|cardio goal rejects strength exercise|' || sqlerrm);
+  end;
+  begin
+    insert into public.goals(user_id, type, title, target_value, status) values (ua, 'body_weight', 'Без даты', 75, 'completed');
+    r := r || 'FAIL|completed goal requires completed_at|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|completed goal requires completed_at|' || sqlerrm);
+  end;
+  insert into public.goals(user_id, type, title, target_value) select ua, 'body_weight', 'limit', 70 from generate_series(1, 27);
+  select count(*) into n from public.goals where user_id = ua and status = 'active';
+  r := r || (case when n = 30 then 'OK' else 'FAIL' end || '|30 active goals allowed|active=' || n);
+  begin
+    insert into public.goals(user_id, type, title, target_value) values (ua, 'body_weight', '31-я', 70);
+    r := r || 'FAIL|31st active goal is rejected|inserted'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'GOAL_LIMIT' then 'OK' else 'FAIL' end || '|31st active goal is rejected|' || sqlerrm);
+  end;
+  update public.goals set status = 'completed', completed_at = now() where id = gl_a;
+  insert into public.goals(user_id, type, title, target_value) values (ua, 'body_weight', 'limit', 70);
+  begin
+    update public.goals set status = 'active', completed_at = null where id = gl_a;
+    r := r || 'FAIL|returning goal over limit is rejected|updated'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'GOAL_LIMIT' then 'OK' else 'FAIL' end || '|returning goal over limit is rejected|' || sqlerrm);
+  end;
+  delete from public.goals where user_id = ua and title = 'limit';
+  update public.goals set status = 'active', completed_at = null where id = gl_a;
+  get diagnostics n = row_count;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|completed goal can return to active|rows=' || n);
+  insert into public.exercises(user_id, name, kind, tracking, muscle_group) values (ua, 'Упражнение для цели', 'strength', 'weight_reps', 'legs') returning id into ex_g;
+  insert into public.goals(user_id, type, title, exercise_id, target_value) values (ua, 'exercise_weight', 'Цель', ex_g, 50);
+  begin
+    delete from public.exercises where id = ex_g;
+    r := r || 'FAIL|exercise used in goal cannot be deleted|deleted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23503' then 'OK' else 'FAIL' end || '|exercise used in goal cannot be deleted|' || sqlerrm);
+  end;
+  begin
+    update public.exercises set tracking = 'reps' where id = ex_g;
+    r := r || 'FAIL|tracking of exercise used in goal is locked|updated'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'EXERCISE_TRACKING_LOCKED' then 'OK' else 'FAIL' end || '|tracking of exercise used in goal is locked|' || sqlerrm);
+  end;
 
   -- ===== Пользователь Б =====
   perform set_config('request.jwt.claims', json_build_object('sub', ub, 'role', 'authenticated')::text, true);
@@ -515,6 +621,58 @@ begin
     update public.exercises set user_id = null where id = ex_b;
     r := r || 'FAIL|B cannot turn own exercise into system|updated'::text;
   exception when others then r := r || ('OK|B cannot turn own exercise into system|' || sqlerrm); end;
+
+  -- Б и цели
+  select count(*) into n from public.goals where user_id = ua;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot read A goals|rows=' || n);
+  update public.goals set title = 'взлом' where id = gl_a;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot update A goal|rows=' || n);
+  delete from public.goals where id = gl_a;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot delete A goal|rows=' || n);
+  begin
+    insert into public.goals(user_id, type, title, target_value) values (ua, 'body_weight', 'Чужая', 70);
+    r := r || 'FAIL|B cannot insert goal with A user_id|inserted'::text;
+  exception when others then r := r || ('OK|B cannot insert goal with A user_id|' || sqlerrm); end;
+  begin
+    insert into public.goals(type, title, exercise_id, target_value) values ('exercise_weight', 'Чужое упражнение', ex_a, 100);
+    r := r || 'FAIL|B cannot use A exercise in goal|inserted'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'EXERCISE_NOT_AVAILABLE' then 'OK' else 'FAIL' end || '|B cannot use A exercise in goal|' || sqlerrm);
+  end;
+  begin
+    insert into public.goals(type, title, exercise_id, target_value) values ('exercise_weight', 'Бег 100 кг', ex_b, 100);
+    r := r || 'FAIL|B goal rejects wrong exercise kind|inserted'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'GOAL_EXERCISE_MISMATCH' then 'OK' else 'FAIL' end || '|B goal rejects wrong exercise kind|' || sqlerrm);
+  end;
+  insert into public.goals(type, title, exercise_id, target_value, target_duration_sec) values ('cardio', 'Бег в горку 5 км < 25 мин', ex_b, 5000, 1500) returning id into gl_b;
+  select count(*) into n from public.goals where id = gl_b and user_id = ub;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|B creates own cardio goal|rows=' || n);
+  begin
+    update public.goals set user_id = ua where id = gl_b;
+    r := r || 'FAIL|B cannot move own goal to A|updated'::text;
+  exception when others then r := r || ('OK|B cannot move own goal to A|' || sqlerrm); end;
+  begin
+    update public.goals set type = 'body_weight' where id = gl_b;
+    r := r || 'FAIL|goal type cannot be changed|updated'::text;
+  exception when others then r := r || ('OK|goal type cannot be changed|' || sqlerrm); end;
+  begin
+    update public.goals set created_at = now() - interval '1 year' where id = gl_b;
+    r := r || 'FAIL|B cannot change goal created_at|updated'::text;
+  exception when others then r := r || ('OK|B cannot change goal created_at|' || sqlerrm); end;
+  update public.goals set target_value = 10000, deadline = current_date + 30, reached_at = now(), reach_prompt_answered = true where id = gl_b;
+  get diagnostics n = row_count;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|B updates own goal values|rows=' || n);
+  select string_agg(coalesce(trim_scale(g.value)::text, 'null'), ',' order by g.key) into t from public.goal_values(jsonb_build_array(
+    jsonb_build_object('key', '1', 'type', 'cardio', 'exercise_id', ex_b),
+    jsonb_build_object('key', '2', 'type', 'cardio', 'exercise_id', ex_b, 'target_value', 5000, 'timed', true),
+    jsonb_build_object('key', '3', 'type', 'exercise_weight', 'exercise_id', ex_sys, 'target_reps', 8),
+    jsonb_build_object('key', '4', 'type', 'exercise_weight', 'exercise_id', ex_sys, 'target_reps', 9),
+    jsonb_build_object('key', '5', 'type', 'body_weight'),
+    jsonb_build_object('key', '6', 'type', 'exercise_weight', 'exercise_id', ex_a))) g;
+  r := r || (case when t = '5000,1800,60,null,71,null' then 'OK' else 'FAIL' end || '|goal_values uses only own completed data|' || coalesce(t, 'null'));
   execute 'reset role';
 
   -- ===== Админ А =====
@@ -556,6 +714,13 @@ begin
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot read B exercises|rows=' || n);
   select (select count(*) from public.workout_sets where user_id = ub) + (select count(*) from public.workout_templates where user_id = ub) into n;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot read B sets and templates|rows=' || n);
+  select count(*) into n from public.goals where user_id = ub;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot read B goals|rows=' || n);
+  select string_agg(coalesce(trim_scale(g.value)::text, 'null'), ',' order by g.key) into t from public.goal_values(jsonb_build_array(
+    jsonb_build_object('key', '1', 'type', 'body_weight'),
+    jsonb_build_object('key', '2', 'type', 'cardio', 'exercise_id', ex_b),
+    jsonb_build_object('key', '3', 'type', 'measurement', 'measurement_field', 'waist_cm'))) g;
+  r := r || (case when t = '80,null,85' then 'OK' else 'FAIL' end || '|A goal_values: own weight, nothing of B|' || coalesce(t, 'null'));
   execute 'reset role';
 
   select (banned_until > now() + interval '50 years') into ok from auth.users where id = ub;
@@ -585,6 +750,14 @@ begin
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B sees no own workouts|rows=' || n);
   select count(*) into n from public.exercises;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B sees no exercises (even system)|rows=' || n);
+  select count(*) into n from public.goals;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B sees no own goals|rows=' || n);
+  begin
+    insert into public.goals(type, title, target_value) values ('body_weight', 'Вес', 70);
+    r := r || 'FAIL|blocked B cannot add goal|inserted'::text;
+  exception when others then r := r || ('OK|blocked B cannot add goal|' || sqlerrm); end;
+  select count(*) into n from public.goal_values(jsonb_build_array(jsonb_build_object('key', '1', 'type', 'cardio', 'exercise_id', ex_b))) g where g.value is not null;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B goal_values returns nothing|rows=' || n);
   begin
     insert into public.workouts(status, planned_date) values ('planned', current_date);
     r := r || 'FAIL|blocked B cannot add workout|inserted'::text;
@@ -633,6 +806,14 @@ begin
     r := r || 'FAIL|anon cannot read templates|read ok'::text;
   exception when others then r := r || ('OK|anon cannot read templates|' || sqlerrm); end;
   begin
+    perform count(*) from public.goals;
+    r := r || 'FAIL|anon cannot read goals|read ok'::text;
+  exception when others then r := r || ('OK|anon cannot read goals|' || sqlerrm); end;
+  begin
+    perform count(*) from public.goal_values('[]'::jsonb);
+    r := r || 'FAIL|anon cannot call goal_values|called'::text;
+  exception when others then r := r || ('OK|anon cannot call goal_values|' || sqlerrm); end;
+  begin
     perform public.save_workout_content(wk_a, '[]'::jsonb);
     r := r || 'FAIL|anon cannot call save_workout_content|called'::text;
   exception when others then r := r || ('OK|anon cannot call save_workout_content|' || sqlerrm); end;
@@ -654,6 +835,8 @@ begin
        + (select count(*) from public.workout_templates where user_id in (ua, ub))
        + (select count(*) from public.template_exercises where user_id in (ua, ub)) into n;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|cascade delete cleans workouts, exercises, templates|left=' || n);
+  select count(*) into n from public.goals where user_id in (ua, ub);
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|cascade delete cleans goals|left=' || n);
   select count(*) into n from public.exercises where user_id is null;
   r := r || (case when n >= 40 then 'OK' else 'FAIL' end || '|system exercises survive user deletion|count=' || n);
   insert into t_results(check_name, ok, detail)
