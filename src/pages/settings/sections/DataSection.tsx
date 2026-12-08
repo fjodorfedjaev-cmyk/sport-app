@@ -11,6 +11,7 @@ import { listWeights } from '@/services/weight.service'
 import { listExercises } from '@/services/exercises.service'
 import { listTemplates } from '@/services/templates.service'
 import { listCompletedWorkouts, listPlannedWorkouts } from '@/services/workouts.service'
+import { listGoals } from '@/services/goals.service'
 
 const CONFIRM_WORD = 'УДАЛИТЬ'
 
@@ -26,15 +27,16 @@ export function DataSection() {
 
   const exportData = async () => {
     setExporting(true)
-    let weights, measurements, workouts, planned, templates, exercises
+    let weights, measurements, workouts, planned, templates, exercises, goals
     try {
-      ;[weights, measurements, workouts, planned, templates, exercises] = await Promise.all([
+      ;[weights, measurements, workouts, planned, templates, exercises, goals] = await Promise.all([
         listWeights(),
         listMeasurements(),
         listCompletedWorkouts(),
         listPlannedWorkouts(),
         listTemplates(),
         listExercises(),
+        listGoals(),
       ])
     } catch (err) {
       toast.show(errorMessage(err), 'error')
@@ -45,7 +47,7 @@ export function DataSection() {
     const payload = {
       exported_at: new Date().toISOString(),
       app: 'Ур. Бога',
-      units_note: 'Вес — в килограммах, замеры — в сантиметрах, жир — в процентах, дистанция — в метрах, длительность подходов — в секундах, длительность тренировки — в минутах, время — в UTC.',
+      units_note: 'Вес — в килограммах, замеры — в сантиметрах, жир — в процентах, дистанция — в метрах, длительность подходов — в секундах, длительность тренировки — в минутах, время — в UTC. Цели: target_value в единицах вида (кг, повторы, метры, тренировок в неделю, см или %), для кардио со временем start_value и final_value — секунды, для регулярности — недели подряд.',
       account: { email, role: access?.role },
       profile: { ...profile, avatar_path: undefined },
       settings,
@@ -61,6 +63,7 @@ export function DataSection() {
         exercises: t.exercises.map(({ exercise, ...rest }) => ({ ...rest, exercise: exercise.name })),
       })),
       own_exercises: exercises.filter((e) => e.user_id !== null).map(({ user_id: _u, ...e }) => e),
+      goals: goals.map(({ exercise, ...g }) => ({ ...g, exercise: exercise?.name ?? null })),
     }
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
@@ -92,7 +95,7 @@ export function DataSection() {
   return (
     <div className="form-stack">
       <Card title="Скачать мои данные" icon={<LuDownload size={16} />}>
-        <p className="muted card-text">Файл JSON с профилем, настройками, взвешиваниями, замерами тела, тренировками (с подходами), планом, шаблонами и своими упражнениями.</p>
+        <p className="muted card-text">Файл JSON с профилем, настройками, взвешиваниями, замерами тела, тренировками (с подходами), планом, шаблонами, своими упражнениями и целями.</p>
         <Button variant="secondary" onClick={() => void exportData()} loading={exporting} icon={<LuDownload size={16} />}>
           Скачать
         </Button>

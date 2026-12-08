@@ -40,6 +40,9 @@ export const ROUTES: AppRoute[] = [
   { path: '/body/:tab?', access: 'auth', layout: 'app', title: 'Тело', component: lazy(() => import('@/pages/body/BodyPage')) },
   { path: '/analytics/:tab?', access: 'auth', layout: 'app', title: 'Аналитика', component: lazy(() => import('@/pages/analytics/AnalyticsPage')) },
   { path: '/goals/:tab?', access: 'auth', layout: 'app', title: 'Цели', component: lazy(() => import('@/pages/goals/GoalsPage')) },
+  { path: '/goal/new', access: 'auth', layout: 'app', title: 'Новая цель', component: lazy(() => import('@/pages/goals/GoalFormPage')) },
+  { path: '/goal/:id/edit', access: 'auth', layout: 'app', title: 'Изменить цель', component: lazy(() => import('@/pages/goals/GoalFormPage')) },
+  { path: '/goal/:id', access: 'auth', layout: 'app', title: 'Цель', component: lazy(() => import('@/pages/goals/GoalDetailPage')) },
 
   // Профиль, настройки, админка
   { path: '/profile', access: 'auth', layout: 'app', title: 'Профиль', component: lazy(() => import('@/pages/profile/ProfilePage')) },

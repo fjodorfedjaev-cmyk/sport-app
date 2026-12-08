@@ -13,17 +13,20 @@ interface Props {
   onClose: () => void
   onPick: (exercise: Exercise) => void
   title?: string
+  /** Показывать только подходящие упражнения (например, для цели). Создание своего тогда скрыто. */
+  accept?: (exercise: Exercise) => boolean
 }
 
-export function ExercisePicker({ open, onClose, onPick, title = 'Добавить упражнение' }: Props) {
+export function ExercisePicker({ open, onClose, onPick, title = 'Добавить упражнение', accept }: Props) {
   if (!open) return null
-  return <Picker onClose={onClose} onPick={onPick} title={title} />
+  return <Picker onClose={onClose} onPick={onPick} title={title} accept={accept} />
 }
 
-function Picker({ onClose, onPick, title }: Omit<Props, 'open'> & { title: string }) {
+function Picker({ onClose, onPick, title, accept }: Omit<Props, 'open'> & { title: string }) {
   const { data, error, loading, reload } = useAsync(async () => {
     const [all, recent] = await Promise.all([listExercises(), getRecentExerciseIds().catch(() => [] as string[])])
-    return { all: all.filter((e) => !e.is_archived), recent }
+    return { all: all.filter((e) => !e.is_archived && (!accept || accept(e))), recent }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<FilterValue>('all')
@@ -67,9 +70,11 @@ function Picker({ onClose, onPick, title }: Omit<Props, 'open'> & { title: strin
               {recent.length > 0 && <PickList title="Недавние" items={recent} onPick={pick} />}
               <PickList title={recent.length ? 'Все упражнения' : undefined} items={rest} onPick={pick} />
               {recent.length + rest.length === 0 && <p className="muted picker__empty">Ничего не найдено.</p>}
-              <Button variant="secondary" block icon={<LuPlus size={18} />} onClick={() => setCreating(true)}>
-                Создать своё упражнение
-              </Button>
+              {!accept && (
+                <Button variant="secondary" block icon={<LuPlus size={18} />} onClick={() => setCreating(true)}>
+                  Создать своё упражнение
+                </Button>
+              )}
             </>
           )}
         </div>

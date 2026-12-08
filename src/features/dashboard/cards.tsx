@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import type { IconType } from 'react-icons'
 import { LuCalendarClock, LuDumbbell, LuFileText, LuHistory, LuMedal, LuScale, LuTarget, LuTrendingUp } from 'react-icons/lu'
 import { Card, SoonBadge } from '@/components/ui'
+import { ActiveGoalsCard } from './goalCards'
 import { CurrentWeightCard, WeightChangeCard } from './weightCards'
 import { NextWorkoutCard, RecentWorkoutsCard, WeeklyWorkoutsCard } from './workoutCards'
 
@@ -21,26 +22,6 @@ export interface DashboardCardDef {
 }
 
 /* ---------- Плитки-показатели ---------- */
-
-function MetricEmpty({ title, icon: Icon, hint, soon }: { title: string; icon: IconType; hint: string; soon?: boolean }) {
-  return (
-    <Card className="metric-card" padded>
-      <div className="metric-card__head">
-        <span className="metric-card__icon" aria-hidden="true">
-          <Icon size={16} />
-        </span>
-        <span className="metric-card__label">{title}</span>
-        {soon && <SoonBadge />}
-      </div>
-      <div className="metric-card__value is-empty num" aria-label="Нет данных">
-        —
-      </div>
-      <div className="metric-card__hint">{hint}</div>
-    </Card>
-  )
-}
-
-const ActiveGoalsCard = () => <MetricEmpty title="Активные цели" icon={LuTarget} hint="Цели появятся на следующем этапе" soon />
 
 /* ---------- Широкие карточки ---------- */
 

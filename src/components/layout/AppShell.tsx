@@ -7,15 +7,17 @@ import { useAvatarUrl } from '@/hooks/useAvatarUrl'
 import { Avatar, Logo } from '@/components/ui'
 import { ActiveWorkoutBar } from '@/features/workouts/ActiveWorkoutBar'
 import { ActiveWorkoutProvider } from '@/features/workouts/ActiveWorkoutContext'
+import { GoalsProvider } from '@/features/goals/GoalsContext'
 import { QuickAddSheet } from './QuickAddSheet'
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [quickAdd, setQuickAdd] = useState(false)
   const { path } = useLocation()
-  // На экранах записи тренировки и шаблона кнопка «+» только мешает
-  const hideFab = path.startsWith('/workout/') || path.startsWith('/template/')
+  // На экранах записи тренировки, шаблона и цели кнопка «+» только мешает
+  const hideFab = path.startsWith('/workout/') || path.startsWith('/template/') || path.startsWith('/goal/')
   return (
     <ActiveWorkoutProvider>
+      <GoalsProvider>
       <div className="shell">
         <Sidebar onQuickAdd={() => setQuickAdd(true)} />
         <div className="shell__main">
@@ -33,6 +35,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
         <QuickAddSheet open={quickAdd} onClose={() => setQuickAdd(false)} />
       </div>
+      </GoalsProvider>
     </ActiveWorkoutProvider>
   )
 }
