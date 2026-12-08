@@ -31,6 +31,12 @@ export const ROUTES: AppRoute[] = [
   // Основные вкладки
   { path: '/', access: 'auth', layout: 'app', title: 'Главная', component: lazy(() => import('@/pages/home/HomePage')) },
   { path: '/workouts/:tab?', access: 'auth', layout: 'app', title: 'Тренировки', component: lazy(() => import('@/pages/workouts/WorkoutsPage')) },
+  { path: '/workout/active', access: 'auth', layout: 'app', title: 'Тренировка идёт', component: lazy(() => import('@/pages/workouts/LiveWorkoutPage')) },
+  { path: '/workout/log', access: 'auth', layout: 'app', title: 'Прошедшая тренировка', component: lazy(() => import('@/pages/workouts/WorkoutLogPage')) },
+  { path: '/workout/:id/edit', access: 'auth', layout: 'app', title: 'Изменить тренировку', component: lazy(() => import('@/pages/workouts/WorkoutLogPage')) },
+  { path: '/workout/:id', access: 'auth', layout: 'app', title: 'Тренировка', component: lazy(() => import('@/pages/workouts/WorkoutDetailPage')) },
+  { path: '/template/new', access: 'auth', layout: 'app', title: 'Новый шаблон', component: lazy(() => import('@/pages/workouts/TemplateEditPage')) },
+  { path: '/template/:id', access: 'auth', layout: 'app', title: 'Шаблон', component: lazy(() => import('@/pages/workouts/TemplateEditPage')) },
   { path: '/body/:tab?', access: 'auth', layout: 'app', title: 'Тело', component: lazy(() => import('@/pages/body/BodyPage')) },
   { path: '/analytics/:tab?', access: 'auth', layout: 'app', title: 'Аналитика', component: lazy(() => import('@/pages/analytics/AnalyticsPage')) },
   { path: '/goals/:tab?', access: 'auth', layout: 'app', title: 'Цели', component: lazy(() => import('@/pages/goals/GoalsPage')) },

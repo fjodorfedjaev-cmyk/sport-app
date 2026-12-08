@@ -124,3 +124,25 @@ export function fromLocalInput(value: string, timeZone: string): string | null {
   const d = new Date(ms)
   return Number.isNaN(d.getTime()) ? null : d.toISOString()
 }
+
+/** День недели ключа: 0 — воскресенье … 6 — суббота. */
+export function weekdayOf(key: string): number {
+  return new Date(dayNumber(key) * DAY_MS).getUTCDay()
+}
+
+/** Первый день недели, в которую входит key (неделя с понедельника или воскресенья). */
+export function startOfWeekKey(key: string, weekStartsOn: 0 | 1): string {
+  return dayKeyFromNumber(dayNumber(key) - ((weekdayOf(key) - weekStartsOn + 7) % 7))
+}
+
+/** Начало дня key в поясе пользователя → ISO (UTC). */
+export function dayStartIso(key: string, timeZone: string): string {
+  return fromLocalInput(`${key}T00:00`, timeZone) ?? `${key}T00:00:00.000Z`
+}
+
+/** «Пн, 8 дек» */
+export function formatWeekdayShort(key: string): string {
+  const d = new Date(dayNumber(key) * DAY_MS)
+  const wd = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', weekday: 'short' }).format(d)
+  return `${wd.charAt(0).toUpperCase()}${wd.slice(1)}, ${formatDayShort(key)}`
+}

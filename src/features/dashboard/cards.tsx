@@ -3,6 +3,7 @@ import type { IconType } from 'react-icons'
 import { LuCalendarClock, LuDumbbell, LuFileText, LuHistory, LuMedal, LuScale, LuTarget, LuTrendingUp } from 'react-icons/lu'
 import { Card, SoonBadge } from '@/components/ui'
 import { CurrentWeightCard, WeightChangeCard } from './weightCards'
+import { NextWorkoutCard, RecentWorkoutsCard, WeeklyWorkoutsCard } from './workoutCards'
 
 // Реестр карточек главной страницы.
 // Каждая карточка — независимый компонент. Чтобы добавить новую:
@@ -21,7 +22,7 @@ export interface DashboardCardDef {
 
 /* ---------- Плитки-показатели ---------- */
 
-function MetricEmpty({ title, icon: Icon, hint }: { title: string; icon: IconType; hint: string }) {
+function MetricEmpty({ title, icon: Icon, hint, soon }: { title: string; icon: IconType; hint: string; soon?: boolean }) {
   return (
     <Card className="metric-card" padded>
       <div className="metric-card__head">
@@ -29,6 +30,7 @@ function MetricEmpty({ title, icon: Icon, hint }: { title: string; icon: IconTyp
           <Icon size={16} />
         </span>
         <span className="metric-card__label">{title}</span>
+        {soon && <SoonBadge />}
       </div>
       <div className="metric-card__value is-empty num" aria-label="Нет данных">
         —
@@ -38,8 +40,7 @@ function MetricEmpty({ title, icon: Icon, hint }: { title: string; icon: IconTyp
   )
 }
 
-const WeeklyWorkoutsCard = () => <MetricEmpty title="Тренировок за неделю" icon={LuDumbbell} hint="Запишите первую тренировку" />
-const ActiveGoalsCard = () => <MetricEmpty title="Активные цели" icon={LuTarget} hint="Поставьте первую цель" />
+const ActiveGoalsCard = () => <MetricEmpty title="Активные цели" icon={LuTarget} hint="Цели появятся на следующем этапе" soon />
 
 /* ---------- Широкие карточки ---------- */
 
@@ -56,8 +57,6 @@ function WideEmpty({ title, icon: Icon, text }: { title: string; icon: IconType;
   )
 }
 
-const RecentWorkoutsCard = () => <WideEmpty title="Последние тренировки" icon={LuHistory} text="Здесь появятся ваши последние тренировки." />
-const NextWorkoutCard = () => <WideEmpty title="Следующая тренировка" icon={LuCalendarClock} text="Запланированных тренировок пока нет." />
 const RecentRecordsCard = () => <WideEmpty title="Последние рекорды" icon={LuMedal} text="Личные рекорды появятся после первых тренировок." />
 const WeeklyReportCard = () => <WideEmpty title="Еженедельный отчёт" icon={LuFileText} text="Отчёт сформируется после первой недели с данными." />
 

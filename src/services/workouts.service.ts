@@ -150,6 +150,13 @@ export async function listWorkoutsForPlan(fromKey: string, toKey: string, fromIs
 }
 
 
+/** Все запланированные тренировки (для выгрузки). */
+export async function listPlannedWorkouts(): Promise<Workout[]> {
+  const { data, error } = await supabase.from('workouts').select(BASE).eq('status', 'planned').order('planned_date').limit(5000)
+  if (error) throw toAppError(error)
+  return (data ?? []) as Workout[]
+}
+
 /* ---------- Запись ---------- */
 
 async function saveContent(id: string, items: WorkoutContentItem[]) {

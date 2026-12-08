@@ -5,25 +5,35 @@ import { MAIN_NAV } from '@/app/navigation'
 import { useAuth } from '@/app/providers/AuthProvider'
 import { useAvatarUrl } from '@/hooks/useAvatarUrl'
 import { Avatar, Logo } from '@/components/ui'
+import { ActiveWorkoutBar } from '@/features/workouts/ActiveWorkoutBar'
+import { ActiveWorkoutProvider } from '@/features/workouts/ActiveWorkoutContext'
 import { QuickAddSheet } from './QuickAddSheet'
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [quickAdd, setQuickAdd] = useState(false)
+  const { path } = useLocation()
+  // На экранах записи тренировки и шаблона кнопка «+» только мешает
+  const hideFab = path.startsWith('/workout/') || path.startsWith('/template/')
   return (
-    <div className="shell">
-      <Sidebar onQuickAdd={() => setQuickAdd(true)} />
-      <div className="shell__main">
-        <TopBar />
-        <main className="shell__content" id="content">
-          {children}
-        </main>
+    <ActiveWorkoutProvider>
+      <div className="shell">
+        <Sidebar onQuickAdd={() => setQuickAdd(true)} />
+        <div className="shell__main">
+          <TopBar />
+          <main className="shell__content" id="content">
+            {children}
+          </main>
+        </div>
+        <BottomNav />
+        <ActiveWorkoutBar variant="floating" />
+        {!hideFab && (
+          <button type="button" className="fab" onClick={() => setQuickAdd(true)} aria-label="Быстрое добавление">
+            <LuPlus size={26} />
+          </button>
+        )}
+        <QuickAddSheet open={quickAdd} onClose={() => setQuickAdd(false)} />
       </div>
-      <BottomNav />
-      <button type="button" className="fab" onClick={() => setQuickAdd(true)} aria-label="Быстрое добавление">
-        <LuPlus size={26} />
-      </button>
-      <QuickAddSheet open={quickAdd} onClose={() => setQuickAdd(false)} />
-    </div>
+    </ActiveWorkoutProvider>
   )
 }
 
@@ -72,6 +82,7 @@ function Sidebar({ onQuickAdd }: { onQuickAdd: () => void }) {
         <LuPlus size={20} />
         <span>Добавить</span>
       </button>
+      <ActiveWorkoutBar variant="sidebar" />
       <nav className="sidebar__nav">
         {MAIN_NAV.map((item) => {
           const active = isActivePath(path, item.path)

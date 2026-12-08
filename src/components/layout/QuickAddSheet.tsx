@@ -4,14 +4,15 @@ import { LuBandage, LuChevronRight, LuDumbbell, LuRuler, LuScale, LuTarget } fro
 import { Modal, SoonBadge } from '@/components/ui'
 import { MeasurementFormModal } from '@/features/body/MeasurementFormModal'
 import { WeightFormModal } from '@/features/body/WeightFormModal'
+import { useActiveWorkout } from '@/features/workouts/ActiveWorkoutContext'
 
 // Глобальное быстрое добавление. Готовые пункты открывают те же окна, что и в разделах;
 // остальные показаны неактивными, с меткой «Скоро».
 
-type Action = 'weight' | 'measurements'
+type Action = 'workout' | 'weight' | 'measurements'
 
 const ITEMS: { id: string; label: string; icon: IconType; action?: Action }[] = [
-  { id: 'workout', label: 'Тренировка', icon: LuDumbbell },
+  { id: 'workout', label: 'Тренировка', icon: LuDumbbell, action: 'workout' },
   { id: 'weight', label: 'Вес', icon: LuScale, action: 'weight' },
   { id: 'measurements', label: 'Замеры тела', icon: LuRuler, action: 'measurements' },
   { id: 'pain', label: 'Боль или дискомфорт', icon: LuBandage },
@@ -20,6 +21,7 @@ const ITEMS: { id: string; label: string; icon: IconType; action?: Action }[] = 
 
 export function QuickAddSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [mode, setMode] = useState<'menu' | Action>('menu')
+  const { openStart } = useActiveWorkout()
 
   useEffect(() => {
     if (!open) setMode('menu')
@@ -34,7 +36,12 @@ export function QuickAddSheet({ open, onClose }: { open: boolean; onClose: () =>
         {ITEMS.map((item) =>
           item.action ? (
             <li key={item.id}>
-              <button type="button" className="quick-add__item is-ready" onClick={() => setMode(item.action as Action)}>
+              <button type="button" className="quick-add__item is-ready" onClick={() => {
+                  if (item.action === 'workout') {
+                    onClose()
+                    openStart()
+                  } else setMode(item.action as Action)
+                }}>
                 <span className="quick-add__icon" aria-hidden="true">
                   <item.icon size={20} />
                 </span>

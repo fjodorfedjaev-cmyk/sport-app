@@ -25,7 +25,7 @@ interface ShellProps {
   to?: string
 }
 
-function MetricShell({ title, icon: Icon, value, hint, empty, to }: ShellProps) {
+export function MetricShell({ title, icon: Icon, value, hint, empty, to }: ShellProps) {
   return (
     <Card className="metric-card" padded>
       <div className="metric-card__head">
@@ -46,9 +46,9 @@ function MetricShell({ title, icon: Icon, value, hint, empty, to }: ShellProps) 
   )
 }
 
-const LOADING_VALUE = <Skeleton height={34} width="70%" radius={8} />
+export const LOADING_VALUE = <Skeleton height={34} width="70%" radius={8} />
 
-function RetryHint({ onRetry }: { onRetry: () => void }) {
+export function RetryHint({ onRetry }: { onRetry: () => void }) {
   return (
     <>
       Не удалось загрузить.{' '}
