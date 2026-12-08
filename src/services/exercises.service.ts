@@ -11,7 +11,7 @@ export const EXERCISE_COLUMNS = 'id, user_id, name, kind, tracking, muscle_group
 function ownError(err: unknown): AppError {
   const e = err as { code?: string }
   if (e?.code === '23505') return new AppError('EXERCISE_NAME_TAKEN', 'Упражнение с таким названием у вас уже есть.')
-  if (e?.code === '23503') return new AppError('EXERCISE_IN_USE', 'Упражнение уже есть в тренировках или шаблонах — его можно только отправить в архив.')
+  if (e?.code === '23503') return new AppError('EXERCISE_IN_USE', 'Упражнение уже есть в тренировках, шаблонах или целях — его можно только отправить в архив.')
   return toAppError(err)
 }
 

@@ -225,3 +225,57 @@ export interface ExercisePerformance {
   title: string | null
   sets: SetValues[]
 }
+
+/* ---------- Цели ---------- */
+
+export type GoalType = 'body_weight' | 'exercise_weight' | 'exercise_reps' | 'cardio' | 'frequency' | 'measurement'
+export type GoalStatus = 'active' | 'completed'
+
+/**
+ * Цель. Значения в метрических единицах вида:
+ * кг (body_weight, exercise_weight), повторы, метры (cardio; при target_duration_sec
+ * start/final — секунды), тренировок в неделю (frequency; start/final — недель подряд), см или %.
+ */
+export interface Goal {
+  id: string
+  type: GoalType
+  title: string
+  exercise_id: string | null
+  measurement_field: MeasurementField | null
+  target_value: number
+  target_reps: number | null
+  target_duration_sec: number | null
+  target_weeks: number | null
+  start_value: number | null
+  deadline: string | null
+  status: GoalStatus
+  reached_at: string | null
+  reach_prompt_answered: boolean
+  completed_at: string | null
+  final_value: number | null
+  created_at: string
+  exercise: Pick<Exercise, 'id' | 'name' | 'kind' | 'tracking' | 'is_archived'> | null
+}
+
+export interface GoalInput {
+  type: GoalType
+  title: string
+  exercise_id: string | null
+  measurement_field: MeasurementField | null
+  target_value: number
+  target_reps: number | null
+  target_duration_sec: number | null
+  target_weeks: number | null
+  start_value: number | null
+  deadline: string | null
+}
+
+/** Что можно менять у существующей цели (не вид, не упражнение и не замер). */
+export type GoalUpdate = Partial<Pick<GoalInput, 'title' | 'target_value' | 'target_reps' | 'target_duration_sec' | 'target_weeks' | 'deadline' | 'start_value'>>
+
+/** Текущее значение для цели из записей пользователя (goal_values). */
+export interface GoalValue {
+  value: number | null
+  value_at: string | null
+  last_at: string | null
+}
