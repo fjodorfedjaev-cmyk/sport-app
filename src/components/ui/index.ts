@@ -4,4 +4,5 @@ export { Spinner, Skeleton, PageSkeleton, Badge, SoonBadge, EmptyState, ErrorSta
 export { Field, TextField, PasswordField, SelectField, Segmented, Switch } from './Form'
 export { Modal, ConfirmDialog } from './Modal'
 export { ToastProvider, useToast } from './Toast'
+export { Chart, type ChartPoint, type ChartProps } from './Chart'
 export { Logo, Avatar, PageHeader, ListRow, List } from './Misc'
