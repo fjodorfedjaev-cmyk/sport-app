@@ -1019,6 +1019,52 @@
   border-color: var(--c-accent);
   color: var(--c-accent);
 }
+.chips__group {
+  flex: none;
+  display: flex;
+  gap: var(--sp-2);
+}
+.chip--fav {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.chip--fav.is-active svg {
+  fill: currentColor;
+}
+
+/* Строка упражнения со звёздочкой: звёздочка — соседняя кнопка поверх правого края строки */
+.ex-item {
+  position: relative;
+}
+.ex-item > .ex-row {
+  padding-right: 52px;
+}
+.fav-star {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text-3);
+  cursor: pointer;
+}
+.fav-star:hover {
+  color: var(--c-text);
+}
+.fav-star.is-active {
+  color: var(--c-accent);
+}
+.fav-star.is-active svg {
+  fill: currentColor;
+}
 
 /* Выбор и список упражнений */
 .picker {

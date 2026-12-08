@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { LuArchive, LuArchiveRestore, LuBookOpen, LuChevronRight, LuPencil, LuPlus, LuSearch, LuTrash2 } from 'react-icons/lu'
+import { LuArchive, LuArchiveRestore, LuBookOpen, LuChevronRight, LuPencil, LuPlus, LuSearch, LuStar, LuTrash2 } from 'react-icons/lu'
 import { Badge, Button, EmptyState, ErrorState, InlineAlert, Modal, Skeleton, useToast } from '@/components/ui'
 import { ExerciseFilter, filterExercises, type FilterValue } from '@/features/workouts/ExerciseFilter'
 import { ExerciseForm } from '@/features/workouts/ExerciseForm'
+import { FavoriteStar, useFavorites } from '@/features/workouts/favorites'
 import { exerciseSubtitle, summarizeSets } from '@/features/workouts/meta'
 import { useWorkoutPrefs } from '@/features/workouts/useUnits'
 import { useAsync } from '@/hooks/useAsync'
@@ -18,14 +19,21 @@ export default function ExercisesTab() {
   useDataChange('exercises', () => void reload())
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<FilterValue>('all')
+  const [onlyFav, setOnlyFav] = useState(false)
+  const fav = useFavorites()
   const [showArchive, setShowArchive] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
 
-  const { active, archived } = useMemo(() => {
-    const list = filterExercises(data ?? [], query, filter)
-    return { active: list.filter((e) => !e.is_archived), archived: list.filter((e) => e.is_archived) }
-  }, [data, query, filter])
+  const { active, archived, hasFavorites } = useMemo(() => {
+    const list = filterExercises(data ?? [], query, filter, onlyFav ? fav.ids : null)
+    // Упражнения в архиве среди избранных не показываются
+    return {
+      active: list.filter((e) => !e.is_archived),
+      archived: onlyFav ? [] : list.filter((e) => e.is_archived),
+      hasFavorites: (data ?? []).some((e) => !e.is_archived && fav.ids.has(e.id)),
+    }
+  }, [data, query, filter, onlyFav, fav.ids])
 
   const opened = data?.find((e) => e.id === openId) ?? null
 
@@ -53,12 +61,16 @@ export default function ExercisesTab() {
           Своё упражнение
         </Button>
       </div>
-      <ExerciseFilter value={filter} onChange={setFilter} />
+      <ExerciseFilter value={filter} onChange={setFilter} favorites={{ on: onlyFav, onChange: setOnlyFav }} />
 
       {active.length === 0 ? (
-        <EmptyState compact icon={<LuBookOpen size={24} />} title="Ничего не найдено" text="Измените поиск или фильтр — или добавьте своё упражнение." />
+        onlyFav && !hasFavorites ? (
+          <EmptyState compact icon={<LuStar size={24} />} title="Избранных пока нет" text="Нажмите ☆ у упражнения, чтобы добавить его в избранное" />
+        ) : (
+          <EmptyState compact icon={<LuBookOpen size={24} />} title="Ничего не найдено" text="Измените поиск или фильтр — или добавьте своё упражнение." />
+        )
       ) : (
-        <ExerciseList items={active} onOpen={setOpenId} />
+        <ExerciseList items={active} onOpen={setOpenId} favorites={fav.ids} onToggleFavorite={fav.toggle} />
       )}
 
       {archived.length > 0 && (
@@ -80,11 +92,13 @@ export default function ExercisesTab() {
   )
 }
 
-function ExerciseList({ items, onOpen }: { items: Exercise[]; onOpen: (id: string) => void }) {
+function ExerciseList({ items, onOpen, favorites, onToggleFavorite }: { items: Exercise[]; onOpen: (id: string) => void; favorites?: Set<string>; onToggleFavorite?: (id: string) => void }) {
   return (
     <ul className="ex-list">
-      {items.map((e) => (
-        <li key={e.id}>
+      {items.map((e) => {
+        const star = favorites && onToggleFavorite && !e.is_archived
+        return (
+        <li key={e.id} className={star ? 'ex-item' : undefined}>
           <button type="button" className="ex-row" onClick={() => onOpen(e.id)}>
             <span className="ex-row__main">
               <span className="ex-row__name">
@@ -94,8 +108,10 @@ function ExerciseList({ items, onOpen }: { items: Exercise[]; onOpen: (id: strin
             </span>
             <LuChevronRight size={18} aria-hidden="true" className="ex-row__chev" />
           </button>
+          {star && <FavoriteStar name={e.name} active={favorites.has(e.id)} onToggle={() => void onToggleFavorite(e.id)} />}
         </li>
-      ))}
+        )
+      })}
     </ul>
   )
 }

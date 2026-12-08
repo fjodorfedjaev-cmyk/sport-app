@@ -9,6 +9,7 @@ import { removeAvatar } from '@/services/avatar.service'
 import { listMeasurements } from '@/services/measurements.service'
 import { listWeights } from '@/services/weight.service'
 import { listExercises } from '@/services/exercises.service'
+import { listFavorites } from '@/services/favorites.service'
 import { listTemplates } from '@/services/templates.service'
 import { listCompletedWorkouts, listPlannedWorkouts } from '@/services/workouts.service'
 import { listGoals } from '@/services/goals.service'
@@ -29,9 +30,9 @@ export function DataSection() {
 
   const exportData = async () => {
     setExporting(true)
-    let weights, measurements, workouts, planned, templates, exercises, goals
+    let weights, measurements, workouts, planned, templates, exercises, goals, favorites
     try {
-      ;[weights, measurements, workouts, planned, templates, exercises, goals] = await Promise.all([
+      ;[weights, measurements, workouts, planned, templates, exercises, goals, favorites] = await Promise.all([
         listWeights(),
         listMeasurements(),
         listCompletedWorkouts(),
@@ -39,6 +40,7 @@ export function DataSection() {
         listTemplates(),
         listExercises(),
         listGoals(),
+        listFavorites(),
       ])
     } catch (err) {
       toast.show(errorMessage(err), 'error')
@@ -64,6 +66,7 @@ export function DataSection() {
         ...t,
         exercises: t.exercises.map(({ exercise, ...rest }) => ({ ...rest, exercise: exercise.name })),
       })),
+      favorite_exercises: favorites.map((f) => ({ exercise_id: f.exercise_id, exercise: exercises.find((e) => e.id === f.exercise_id)?.name ?? null, added_at: f.created_at })),
       own_exercises: exercises.filter((e) => e.user_id !== null).map(({ user_id: _u, ...e }) => e),
       goals: goals.map((g) => {
         const { exercise, ...rest } = g
@@ -101,7 +104,7 @@ export function DataSection() {
   return (
     <div className="form-stack">
       <Card title="Скачать мои данные" icon={<LuDownload size={16} />}>
-        <p className="muted card-text">Файл JSON с профилем, настройками, взвешиваниями, замерами тела, тренировками (с подходами), планом, шаблонами, своими упражнениями и целями.</p>
+        <p className="muted card-text">Файл JSON с профилем, настройками, взвешиваниями, замерами тела, тренировками (с подходами), планом, шаблонами, своими и избранными упражнениями и целями.</p>
         <Button variant="secondary" onClick={() => void exportData()} loading={exporting} icon={<LuDownload size={16} />}>
           Скачать
         </Button>

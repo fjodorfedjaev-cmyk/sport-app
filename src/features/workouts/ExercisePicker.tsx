@@ -6,6 +6,7 @@ import { getRecentExerciseIds, listExercises } from '@/services/exercises.servic
 import type { Exercise } from '@/types/models'
 import { ExerciseForm } from './ExerciseForm'
 import { ExerciseFilter, filterExercises, type FilterValue } from './ExerciseFilter'
+import { FavoriteStar, useFavorites } from './favorites'
 import { exerciseSubtitle } from './meta'
 
 interface Props {
@@ -31,20 +32,29 @@ function Picker({ onClose, onPick, title, accept }: Omit<Props, 'open'> & { titl
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<FilterValue>('all')
   const [creating, setCreating] = useState(false)
+  const fav = useFavorites()
 
   const pick = (e: Exercise) => {
     onPick(e)
     onClose()
   }
 
-  const { recent, rest } = useMemo(() => {
-    if (!data) return { recent: [] as Exercise[], rest: [] as Exercise[] }
+  // Сверху избранные, затем недавние, затем остальные (архивные в окно не попадают вовсе).
+  // Состав блоков фиксируется при открытии окна, чтобы строка не прыгала при нажатии на звёздочку.
+  const [favAtOpen, setFavAtOpen] = useState<Set<string> | null>(null)
+  if (favAtOpen === null && fav.loaded) setFavAtOpen(new Set(fav.ids))
+  const { favorites, recent, rest } = useMemo(() => {
+    const empty = [] as Exercise[]
+    if (!data) return { favorites: empty, recent: empty, rest: empty }
     const list = filterExercises(data.all, query, filter)
-    const byId = new Map(list.map((e) => [e.id, e]))
+    const favIds = favAtOpen ?? new Set<string>()
+    const favList = list.filter((e) => favIds.has(e.id))
+    const byId = new Map(list.filter((e) => !favIds.has(e.id)).map((e) => [e.id, e]))
     const recentList = data.recent.map((id) => byId.get(id)).filter((e): e is Exercise => !!e).slice(0, 8)
-    const recentIds = new Set(recentList.map((e) => e.id))
-    return { recent: recentList, rest: list.filter((e) => !recentIds.has(e.id)) }
-  }, [data, query, filter])
+    const taken = new Set([...favList, ...recentList].map((e) => e.id))
+    return { favorites: favList, recent: recentList, rest: list.filter((e) => !taken.has(e.id)) }
+  }, [data, query, filter, favAtOpen])
+  const star = { ids: fav.ids, toggle: fav.toggle }
 
   return (
     <Modal open onClose={onClose} title={creating ? 'Своё упражнение' : title}>
@@ -67,9 +77,10 @@ function Picker({ onClose, onPick, title, accept }: Omit<Props, 'open'> & { titl
           {error && !data && <ErrorState message={error} onRetry={() => void reload()} />}
           {data && (
             <>
-              {recent.length > 0 && <PickList title="Недавние" items={recent} onPick={pick} />}
-              <PickList title={recent.length ? 'Все упражнения' : undefined} items={rest} onPick={pick} />
-              {recent.length + rest.length === 0 && <p className="muted picker__empty">Ничего не найдено.</p>}
+              {favorites.length > 0 && <PickList title="Избранные" items={favorites} onPick={pick} star={star} />}
+              {recent.length > 0 && <PickList title="Недавние" items={recent} onPick={pick} star={star} />}
+              <PickList title={recent.length || favorites.length ? 'Все упражнения' : undefined} items={rest} onPick={pick} star={star} />
+              {favorites.length + recent.length + rest.length === 0 && <p className="muted picker__empty">Ничего не найдено.</p>}
               {!accept && (
                 <Button variant="secondary" block icon={<LuPlus size={18} />} onClick={() => setCreating(true)}>
                   Создать своё упражнение
@@ -83,14 +94,14 @@ function Picker({ onClose, onPick, title, accept }: Omit<Props, 'open'> & { titl
   )
 }
 
-function PickList({ title, items, onPick }: { title?: string; items: Exercise[]; onPick: (e: Exercise) => void }) {
+function PickList({ title, items, onPick, star }: { title?: string; items: Exercise[]; onPick: (e: Exercise) => void; star: { ids: Set<string>; toggle: (id: string) => Promise<void> } }) {
   if (!items.length) return null
   return (
     <section className="picker__section">
       {title && <h3 className="picker__title">{title}</h3>}
       <ul className="ex-list">
         {items.map((e) => (
-          <li key={e.id}>
+          <li key={e.id} className="ex-item">
             <button type="button" className="ex-row" onClick={() => onPick(e)}>
               <span className="ex-row__main">
                 <span className="ex-row__name">
@@ -100,6 +111,7 @@ function PickList({ title, items, onPick }: { title?: string; items: Exercise[];
               </span>
               <LuChevronRight size={18} aria-hidden="true" className="ex-row__chev" />
             </button>
+            <FavoriteStar name={e.name} active={star.ids.has(e.id)} onToggle={() => void star.toggle(e.id)} />
           </li>
         ))}
       </ul>
