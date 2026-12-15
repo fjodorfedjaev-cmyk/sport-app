@@ -231,8 +231,8 @@ begin
 
   -- ===== Наклон и настройки отдыха: данные А и проверки значений =====
   select count(*) into n from public.user_settings where user_id in (ua, ub)
-    and rest_seconds = 90 and rest_auto_start and rest_vibrate and rest_sound and keep_awake;
-  r := r || (case when n = 2 then 'OK' else 'FAIL' end || '|default rest settings 90 s, all on|rows=' || n);
+    and rest_seconds is null and rest_auto_start and rest_vibrate and keep_awake;
+  r := r || (case when n = 2 then 'OK' else 'FAIL' end || '|rest time not chosen by default, flags on|rows=' || n);
   update public.user_settings set rest_seconds = 120 where user_id = ua;
   select string_agg(name, ',' order by name) into t from public.exercises where user_id is null and supports_incline;
   r := r || (case when t = 'Бег,Беговая дорожка,Ходьба' then 'OK' else 'FAIL' end || '|system exercises with incline|' || coalesce(t, 'null'));
@@ -700,10 +700,10 @@ begin
   r := r || (case when n = 2 then 'OK' else 'FAIL' end || '|B can favorite system and own exercise, sees only own|rows=' || n);
 
   -- Б, наклон и настройки отдыха
-  update public.user_settings set rest_seconds = 30, rest_sound = false, keep_awake = false where user_id = ua;
+  update public.user_settings set rest_seconds = 30, keep_awake = false where user_id = ua;
   get diagnostics n = row_count;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot update A rest settings|rows=' || n);
-  update public.user_settings set rest_seconds = 105, rest_auto_start = false, rest_vibrate = false, rest_sound = false, keep_awake = false where user_id = ub;
+  update public.user_settings set rest_seconds = 105, rest_auto_start = false, rest_vibrate = false, keep_awake = false where user_id = ub;
   get diagnostics n = row_count;
   r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|B can update own rest settings|rows=' || n);
   begin
@@ -895,7 +895,7 @@ begin
   select (banned_until > now() + interval '50 years') into ok from auth.users where id = ub;
   r := r || (case when ok then 'OK' else 'FAIL' end || '|blocked B is banned in Auth|' || coalesce(ok::text,'null'));
 
-  select count(*) into n from public.user_settings where user_id = ua and rest_seconds = 120 and rest_sound and keep_awake;
+  select count(*) into n from public.user_settings where user_id = ua and rest_seconds = 120 and keep_awake;
   select count(*) into m from public.workout_sets where id = st_i and incline_pct = 4;
   r := r || (case when n = 1 and m = 1 then 'OK' else 'FAIL' end || '|A rest settings and incline unchanged after B attempts|' || n || '/' || m);
   select count(*) into n from public.exercises where user_id is null and supports_incline;

@@ -40,11 +40,10 @@ export interface UserSettings {
   dashboard_cards: DashboardCardPref[]
   /** Какие замеры показывать в форме добавления */
   measurement_fields: MeasurementField[]
-  /** Отдых между подходами по умолчанию, секунды */
-  rest_seconds: number
+  /** Отдых между подходами, секунды; null — пользователь ещё не выбрал */
+  rest_seconds: number | null
   rest_auto_start: boolean
   rest_vibrate: boolean
-  rest_sound: boolean
   /** Не гасить экран во время тренировки */
   keep_awake: boolean
 }

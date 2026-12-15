@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useAccount } from '@/app/providers/AuthProvider'
 import { useWakeLock } from '@/hooks/useWakeLock'
 import { formatMinSec } from '@/lib/format'
-import { beep, unlockAudio, vibrate } from '@/lib/restSignal'
+import { vibrate } from '@/lib/vibrate'
 import { useActiveWorkout } from './ActiveWorkoutContext'
 
 // Таймер отдыха между подходами. Хранится момент окончания (Date.now), а не число
@@ -12,7 +12,7 @@ import { useActiveWorkout } from './ActiveWorkoutContext'
 
 export const REST_STEP_MS = 15_000
 const STORAGE_KEY = 'ur-boga:rest'
-/** Опоздали с сигналом сильнее (экран был заблокирован) — уже не шумим. */
+/** Опоздали с сигналом сильнее (экран был заблокирован) — уже не вибрируем. */
 const SIGNAL_LATE_MS = 5000
 
 export interface Rest {
@@ -24,7 +24,7 @@ export interface Rest {
 
 interface ContextValue {
   rest: Rest | null
-  start: (workoutId: string) => void
+  start: (workoutId: string, seconds: number) => void
   shift: (deltaMs: number) => void
   clear: () => void
 }
@@ -59,14 +59,6 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
   useEffect(() => writeStored(rest), [rest])
   useWakeLock(!!active && settings.keep_awake)
 
-  // После перезагрузки звук снова заблокирован: разрешаем его при первом нажатии
-  const soundOn = settings.rest_sound && (!!active || !!rest)
-  useEffect(() => {
-    if (!soundOn) return
-    document.addEventListener('click', unlockAudio)
-    return () => document.removeEventListener('click', unlockAudio)
-  }, [soundOn])
-
   useEffect(() => {
     if (!rest || rest.signaled) return
     let timer: number | undefined
@@ -77,10 +69,7 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
         timer = window.setTimeout(check, -late)
         return
       }
-      if (late < SIGNAL_LATE_MS) {
-        if (prefs.current.rest_vibrate) vibrate()
-        if (prefs.current.rest_sound) beep()
-      }
+      if (late < SIGNAL_LATE_MS && prefs.current.rest_vibrate) vibrate()
       setRest((r) => (r === rest ? { ...r, signaled: true } : r))
     }
     check()
@@ -91,9 +80,8 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
     }
   }, [rest])
 
-  const start = useCallback((workoutId: string) => {
-    if (prefs.current.rest_sound) unlockAudio()
-    setRest({ workoutId, endsAt: Date.now() + prefs.current.rest_seconds * 1000, signaled: false })
+  const start = useCallback((workoutId: string, seconds: number) => {
+    setRest({ workoutId, endsAt: Date.now() + seconds * 1000, signaled: false })
   }, [])
   const shift = useCallback((deltaMs: number) => {
     const now = Date.now()

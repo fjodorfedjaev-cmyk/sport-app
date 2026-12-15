@@ -101,6 +101,14 @@ function Live({ workout }: { workout: WorkoutDetail }) {
   const { refresh } = useActiveWorkout()
   const { settings } = useAccount()
   const { start: startRest, clear: clearRest } = useRestTimer()
+  const [askRest, setAskRest] = useState(false)
+  const asked = useRef(false)
+  // Время отдыха ещё не выбрано — спрашиваем один раз, дальше только по кнопке «Отдых»
+  const autoRest = () => {
+    if (settings.rest_seconds !== null) return startRest(workout.id, settings.rest_seconds)
+    if (!asked.current) setAskRest(true)
+    asked.current = true
+  }
   const elapsed = useElapsed(workout.started_at)
 
   const [initial] = useState(() => {
@@ -250,7 +258,7 @@ function Live({ workout }: { workout: WorkoutDetail }) {
       )}
 
       {exercises.length === 0 && <EmptyState compact icon={<LuDumbbell size={24} />} title="Добавьте первое упражнение" text="Подходы заполнятся как в прошлый раз — останется поправить." />}
-      <WorkoutEditor exercises={exercises} setExercises={setExercises} units={units} showDone onSetDone={settings.rest_auto_start ? () => startRest(workout.id) : undefined} />
+      <WorkoutEditor exercises={exercises} setExercises={setExercises} units={units} showDone onSetDone={settings.rest_auto_start ? autoRest : undefined} />
 
       <div className="live__actions">
         <Button block icon={<LuFlag size={18} />} onClick={() => setFinishing(true)}>
@@ -261,7 +269,7 @@ function Live({ workout }: { workout: WorkoutDetail }) {
         </Button>
       </div>
 
-      <RestPanel workoutId={workout.id} />
+      <RestPanel workoutId={workout.id} asking={askRest} onAskingChange={setAskRest} />
 
       {finishing && (
         <FinishModal
