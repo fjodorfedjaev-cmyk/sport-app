@@ -20,6 +20,7 @@ declare
   ex_sys uuid; ex_a uuid; ex_b uuid; tp_a uuid; tp_b uuid; tp_x uuid; te_a uuid;
   wk_a uuid; wk_b uuid; wk_x uuid; we_a uuid; st_a uuid;
   gl_a uuid; gl_b uuid; ex_g uuid; ex_reps uuid;
+  ex_run uuid; we_i uuid; st_i uuid; wk_i uuid;
   r text[] := '{}';
 begin
   insert into public.invitations(token_hash, role, note) values (private.hash_token(tok_a),'admin','test');
@@ -227,6 +228,42 @@ begin
   delete from public.workout_templates where id = tp_x;
   select count(*) into n from public.workouts where id = wk_x and template_id is null;
   r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|deleting template keeps workout (template_id = null)|rows=' || n);
+
+  -- ===== Наклон и настройки отдыха: данные А и проверки значений =====
+  select count(*) into n from public.user_settings where user_id in (ua, ub)
+    and rest_seconds = 90 and rest_auto_start and rest_vibrate and rest_sound and keep_awake;
+  r := r || (case when n = 2 then 'OK' else 'FAIL' end || '|default rest settings 90 s, all on|rows=' || n);
+  update public.user_settings set rest_seconds = 120 where user_id = ua;
+  select string_agg(name, ',' order by name) into t from public.exercises where user_id is null and supports_incline;
+  r := r || (case when t = 'Бег,Беговая дорожка,Ходьба' then 'OK' else 'FAIL' end || '|system exercises with incline|' || coalesce(t, 'null'));
+  select id into ex_run from public.exercises where user_id is null and name = 'Бег';
+  insert into public.workout_exercises(user_id, workout_id, exercise_id) values (ua, wk_x, ex_run) returning id into we_i;
+  insert into public.workout_sets(user_id, workout_exercise_id, duration_sec, incline_pct) values (ua, we_i, 600, 4) returning id into st_i;
+  r := r || 'OK|cardio set accepts incline|'::text;
+  begin
+    update public.workout_sets set incline_pct = 40.1 where id = st_i;
+    r := r || 'FAIL|incline above 40 is rejected|accepted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|incline above 40 is rejected|' || sqlerrm);
+  end;
+  begin
+    update public.workout_sets set incline_pct = -10.1 where id = st_i;
+    r := r || 'FAIL|incline below -10 is rejected|accepted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|incline below -10 is rejected|' || sqlerrm);
+  end;
+  begin
+    update public.workout_sets set incline_pct = 1 where id = st_a;
+    r := r || 'FAIL|incline on strength set is rejected|accepted'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'INCLINE_ONLY_CARDIO' then 'OK' else 'FAIL' end || '|incline on strength set is rejected|' || sqlerrm);
+  end;
+  begin
+    insert into public.exercises(user_id, name, kind, tracking, muscle_group, supports_incline) values (ua, 'Жим с наклоном', 'strength', 'reps', 'chest', true);
+    r := r || 'FAIL|incline flag on strength exercise is rejected|accepted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|incline flag on strength exercise is rejected|' || sqlerrm);
+  end;
 
   -- ===== Цели: данные А и проверки значений =====
   insert into public.goals(user_id, type, title, target_value) values (ua, 'body_weight', '  Вес 75 кг  ', 75) returning id into gl_a;
@@ -662,6 +699,64 @@ begin
   select count(*) into n from public.exercise_favorites;
   r := r || (case when n = 2 then 'OK' else 'FAIL' end || '|B can favorite system and own exercise, sees only own|rows=' || n);
 
+  -- Б, наклон и настройки отдыха
+  update public.user_settings set rest_seconds = 30, rest_sound = false, keep_awake = false where user_id = ua;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot update A rest settings|rows=' || n);
+  update public.user_settings set rest_seconds = 105, rest_auto_start = false, rest_vibrate = false, rest_sound = false, keep_awake = false where user_id = ub;
+  get diagnostics n = row_count;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|B can update own rest settings|rows=' || n);
+  begin
+    update public.user_settings set rest_seconds = 14 where user_id = ub;
+    r := r || 'FAIL|rest below 15 s is rejected|accepted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|rest below 15 s is rejected|' || sqlerrm);
+  end;
+  begin
+    update public.user_settings set rest_seconds = 601 where user_id = ub;
+    r := r || 'FAIL|rest above 600 s is rejected|accepted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|rest above 600 s is rejected|' || sqlerrm);
+  end;
+  update public.exercises set supports_incline = false where id = ex_run;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot change supports_incline of system exercise|rows=' || n);
+  update public.exercises set supports_incline = true where user_id is null and name = 'Велосипед';
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot enable supports_incline on system exercise|rows=' || n);
+  update public.exercises set supports_incline = true where id = ex_b;
+  get diagnostics n = row_count;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|B can set supports_incline on own cardio exercise|rows=' || n);
+  select count(*) into n from public.workout_sets where id = st_i;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot read A incline|rows=' || n);
+  update public.workout_sets set incline_pct = 9 where id = st_i;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot update A incline|rows=' || n);
+  insert into public.workouts(status, planned_date) values ('planned', current_date) returning id into wk_i;
+  perform public.save_workout_content(wk_i, jsonb_build_array(jsonb_build_object('exercise_id', ex_run, 'sets', jsonb_build_array(
+    jsonb_build_object('duration_sec', 600, 'incline_pct', -2.5), jsonb_build_object('duration_sec', 600), jsonb_build_object('incline_pct', 3)))));
+  select count(*), count(*) filter (where s.incline_pct = -2.5) into n, m
+    from public.workout_sets s join public.workout_exercises we on we.id = s.workout_exercise_id where we.workout_id = wk_i;
+  r := r || (case when n = 2 and m = 1 then 'OK' else 'FAIL' end || '|save_workout_content stores incline|sets=' || n || ' with incline=' || m);
+  begin
+    perform public.save_workout_content(wk_i, jsonb_build_array(jsonb_build_object('exercise_id', ex_sys, 'sets', jsonb_build_array(jsonb_build_object('reps', 5, 'incline_pct', 3)))));
+    r := r || 'FAIL|save_workout_content rejects incline on strength|accepted'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'INCLINE_ONLY_CARDIO' then 'OK' else 'FAIL' end || '|save_workout_content rejects incline on strength|' || sqlerrm);
+  end;
+  begin
+    perform public.save_workout_content(wk_i, jsonb_build_array(jsonb_build_object('exercise_id', ex_run, 'sets', jsonb_build_array(jsonb_build_object('duration_sec', 5, 'incline_pct', 41)))));
+    r := r || 'FAIL|save_workout_content rejects incline out of range|accepted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|save_workout_content rejects incline out of range|' || sqlerrm);
+  end;
+  delete from public.workouts where id = wk_i;
+  update public.workout_sets s set incline_pct = 6 from public.workout_exercises we where we.id = s.workout_exercise_id and we.workout_id = wk_b and we.exercise_id = ex_b;
+  select (h.sets->0->>'incline_pct')::numeric = 6 into ok from public.exercise_history(array[ex_b], 1) h;
+  r := r || (case when ok then 'OK' else 'FAIL' end || '|exercise_history returns own incline|' || coalesce(ok::text, 'null'));
+  select (h.sets->0->>'incline_pct')::numeric = 6 into ok from public.exercise_sessions(ex_b, null) h;
+  r := r || (case when ok then 'OK' else 'FAIL' end || '|exercise_sessions returns own incline|' || coalesce(ok::text, 'null'));
+
   -- Б и цели
   select count(*) into n from public.goals where user_id = ua;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot read A goals|rows=' || n);
@@ -744,6 +839,15 @@ begin
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot read B weights|rows=' || n);
   select count(*), count(*) filter (where user_id = ub) into n, m from public.exercise_favorites;
   r := r || (case when n = 2 and m = 0 then 'OK' else 'FAIL' end || '|admin sees only own favorites|rows=' || n || ' of B=' || m);
+  update public.user_settings set rest_seconds = 45 where user_id = ub;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot change B rest settings|rows=' || n);
+  update public.workout_sets set incline_pct = 1 where user_id = ub;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot change B incline|rows=' || n);
+  update public.exercises set supports_incline = false where user_id is null;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot change supports_incline of system exercise|rows=' || n);
   select count(*) into n from public.body_measurements where user_id = ub;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot read B measurements|rows=' || n);
   j := public.create_invitation(null, 'test', 7);
@@ -791,6 +895,12 @@ begin
   select (banned_until > now() + interval '50 years') into ok from auth.users where id = ub;
   r := r || (case when ok then 'OK' else 'FAIL' end || '|blocked B is banned in Auth|' || coalesce(ok::text,'null'));
 
+  select count(*) into n from public.user_settings where user_id = ua and rest_seconds = 120 and rest_sound and keep_awake;
+  select count(*) into m from public.workout_sets where id = st_i and incline_pct = 4;
+  r := r || (case when n = 1 and m = 1 then 'OK' else 'FAIL' end || '|A rest settings and incline unchanged after B attempts|' || n || '/' || m);
+  select count(*) into n from public.exercises where user_id is null and supports_incline;
+  r := r || (case when n = 3 then 'OK' else 'FAIL' end || '|system incline flags unchanged|count=' || n);
+
   -- ===== Б после блокировки =====
   perform set_config('request.jwt.claims', json_build_object('sub', ub, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
@@ -801,6 +911,12 @@ begin
   update public.profiles set display_name = 'x' where id = ub;
   get diagnostics n = row_count;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B cannot write|rows=' || n);
+  update public.user_settings set rest_seconds = 45 where user_id = ub;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B cannot change rest settings|rows=' || n);
+  update public.workout_sets set incline_pct = 1 where user_id = ub;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B cannot change incline|rows=' || n);
   select count(*) into n from public.exercise_favorites;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B sees no favorites|rows=' || n);
   begin
