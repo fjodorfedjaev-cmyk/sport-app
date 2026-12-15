@@ -5,7 +5,7 @@ import { errorMessage } from '@/lib/errors'
 import { UNIT_LABEL } from '@/lib/units'
 import { getExerciseHistory } from '@/services/exercises.service'
 import type { Exercise } from '@/types/models'
-import { copySet, exerciseFromHistory, readSet, type DraftExercise, type DraftSet, type SetField } from './draft'
+import { copySet, exerciseFromHistory, isUntouched, readSet, showsIncline, type DraftExercise, type DraftSet, type SetField } from './draft'
 import { DurationInput } from './DurationInput'
 import { ExercisePicker } from './ExercisePicker'
 import { exerciseSubtitle, setFields, type Units } from './meta'
@@ -19,9 +19,11 @@ interface Props {
   units: Units
   /** Показывать отметку «сделано» (только для идущей тренировки) */
   showDone: boolean
+  /** Подход отметили «сделано» (не вызывается, когда отметку снимают) */
+  onSetDone?: () => void
 }
 
-export function WorkoutEditor({ exercises, setExercises, units, showDone }: Props) {
+export function WorkoutEditor({ exercises, setExercises, units, showDone, onSetDone }: Props) {
   const toast = useToast()
   const [picking, setPicking] = useState(false)
 
@@ -36,7 +38,7 @@ export function WorkoutEditor({ exercises, setExercises, units, showDone }: Prop
       setExercises((prev) =>
         prev.map((ex) => {
           if (ex.key !== placeholder.key) return ex
-          const untouched = ex.sets.length === 1 && !ex.sets[0].reps && !ex.sets[0].weight && !ex.sets[0].duration && !ex.sets[0].distance && !ex.sets[0].done
+          const untouched = ex.sets.length === 1 && isUntouched(ex.sets[0])
           return { ...ex, hint: filled.hint, sets: untouched ? filled.sets : ex.sets }
         }),
       )
@@ -66,6 +68,7 @@ export function WorkoutEditor({ exercises, setExercises, units, showDone }: Prop
           total={exercises.length}
           units={units}
           showDone={showDone}
+          onSetDone={onSetDone}
           onChange={(fn) => update(ex.key, fn)}
           onMove={(dir) => move(i, dir)}
           onRemove={() => setExercises((prev) => prev.filter((x) => x.key !== ex.key))}
@@ -85,14 +88,16 @@ interface CardProps {
   total: number
   units: Units
   showDone: boolean
+  onSetDone?: () => void
   onChange: (fn: (ex: DraftExercise) => DraftExercise) => void
   onMove: (dir: -1 | 1) => void
   onRemove: () => void
 }
 
-function ExerciseCard({ ex, index, total, units, showDone, onChange, onMove, onRemove }: CardProps) {
+function ExerciseCard({ ex, index, total, units, showDone, onSetDone, onChange, onMove, onRemove }: CardProps) {
   const [confirm, setConfirm] = useState(false)
   const f = setFields(ex.exercise.tracking)
+  const incline = showsIncline(ex)
   const setSet = (key: string, patch: Partial<DraftSet>) => onChange((e) => ({ ...e, sets: e.sets.map((s) => (s.key === key ? { ...s, ...patch } : s)) }))
 
   return (
@@ -147,6 +152,8 @@ function ExerciseCard({ ex, index, total, units, showDone, onChange, onMove, onR
             ex={ex}
             units={units}
             showDone={showDone}
+            incline={incline}
+            onSetDone={onSetDone}
             onChange={(patch) => setSet(s.key, patch)}
             onRemove={() => onChange((e) => ({ ...e, sets: e.sets.filter((x) => x.key !== s.key) }))}
           />
@@ -165,15 +172,24 @@ interface RowProps {
   ex: DraftExercise
   units: Units
   showDone: boolean
+  /** Показывать поле «Наклон, %» */
+  incline: boolean
+  onSetDone?: () => void
   onChange: (patch: Partial<DraftSet>) => void
   onRemove: () => void
 }
 
-function SetRow({ n, set, ex, units, showDone, onChange, onRemove }: RowProps) {
+function SetRow({ n, set, ex, units, showDone, incline, onSetDone, onChange, onRemove }: RowProps) {
   const f = setFields(ex.exercise.tracking)
   const invalid = new Set<SetField>(readSet(set, ex.exercise, units).invalid)
   const cls = (field: SetField, extra = '') => `set-input${invalid.has(field) ? ' is-invalid' : ''}${extra}`
   const name = `${ex.exercise.name}, подход ${n}`
+  const toggleDone = () => {
+    onChange({ done: !set.done })
+    if (!set.done) onSetDone?.()
+  }
+  // На цифровой клавиатуре iPhone нет минуса — для спуска есть кнопка «±»
+  const flipIncline = () => onChange({ incline: /^[-−]/.test(set.incline) ? set.incline.slice(1) : `-${set.incline}` })
   return (
     <li className={`set-row${set.done ? ' is-done' : ''}`}>
       <span className="set-row__n num">{n}</span>
@@ -223,13 +239,31 @@ function SetRow({ n, set, ex, units, showDone, onChange, onRemove }: RowProps) {
         />
       )}
       {showDone && (
-        <button type="button" className={`set-check${set.done ? ' is-on' : ''}`} aria-pressed={set.done} aria-label={`${name}: сделано`} onClick={() => onChange({ done: !set.done })}>
+        <button type="button" className={`set-check${set.done ? ' is-on' : ''}`} aria-pressed={set.done} aria-label={`${name}: сделано`} onClick={toggleDone}>
           <LuCheck size={20} />
         </button>
       )}
       <button type="button" className="set-del" aria-label={`Удалить ${name.toLowerCase()}`} onClick={onRemove}>
         <LuX size={16} />
       </button>
+      {incline && (
+        <div className="set-row__extra">
+          <span aria-hidden="true">Наклон, %</span>
+          <input
+            className={cls('incline')}
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder="—"
+            value={set.incline}
+            onChange={(e) => onChange({ incline: e.target.value })}
+            aria-label={`${name}: наклон, %`}
+            aria-invalid={invalid.has('incline') || undefined}
+          />
+          <button type="button" className="set-sign" aria-label={`${name}: сменить знак наклона`} onClick={flipIncline}>
+            ±
+          </button>
+        </div>
+      )}
     </li>
   )
 }

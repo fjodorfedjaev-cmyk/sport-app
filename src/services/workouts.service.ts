@@ -9,7 +9,7 @@ import type { Exercise, Workout, WorkoutContentItem, WorkoutDetail, WorkoutSumma
 // одной функцией save_workout_content: она заменяет всё целиком и пропускает пустые подходы.
 
 const BASE = 'id, status, title, template_id, planned_date, started_at, finished_at, duration_min, note, updated_at'
-const CONTENT = `workout_exercises(position, exercise_id, note, exercise:exercises(${EXERCISE_COLUMNS}), workout_sets(position, reps, weight_kg, duration_sec, distance_m, is_done))`
+const CONTENT = `workout_exercises(position, exercise_id, note, exercise:exercises(${EXERCISE_COLUMNS}), workout_sets(position, reps, weight_kg, duration_sec, distance_m, incline_pct, is_done))`
 const FULL = `${BASE}, ${CONTENT}`
 const PAGE = 200
 
@@ -22,6 +22,7 @@ interface RawSet {
   weight_kg: number | string | null
   duration_sec: number | null
   distance_m: number | string | null
+  incline_pct: number | string | null
   is_done: boolean
 }
 interface RawExercise {
@@ -49,7 +50,7 @@ function toDetail(row: RawWorkout): WorkoutDetail {
         note: we.note,
         sets: [...(we.workout_sets ?? [])]
           .sort((a, b) => a.position - b.position)
-          .map((s) => ({ reps: s.reps, weight_kg: n(s.weight_kg), duration_sec: s.duration_sec, distance_m: n(s.distance_m), is_done: s.is_done })),
+          .map((s) => ({ reps: s.reps, weight_kg: n(s.weight_kg), duration_sec: s.duration_sec, distance_m: n(s.distance_m), incline_pct: n(s.incline_pct), is_done: s.is_done })),
       })),
   }
 }

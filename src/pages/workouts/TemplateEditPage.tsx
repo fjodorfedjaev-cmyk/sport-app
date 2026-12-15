@@ -48,7 +48,7 @@ function TemplateForm({ template }: { template: WorkoutTemplate | null }) {
       key: newKey(),
       exercise: te.exercise,
       sets: String(te.target_sets),
-      target: setToDraft({ reps: te.target_reps, weight_kg: te.target_weight_kg, duration_sec: te.target_duration_sec, distance_m: te.target_distance_m }, units),
+      target: setToDraft({ reps: te.target_reps, weight_kg: te.target_weight_kg, duration_sec: te.target_duration_sec, distance_m: te.target_distance_m, incline_pct: null }, units),
     })),
   )
   const [picking, setPicking] = useState(false)

@@ -1206,8 +1206,22 @@
   flex: none;
   color: var(--c-accent);
 }
-.workout-bar__text {
+.workout-bar__body {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.workout-bar__rest {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+.workout-bar__rest.is-over {
+  color: var(--c-accent);
+}
+.workout-bar__text {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1243,6 +1257,14 @@
     font-size: var(--fs-xs);
     text-align: center;
   }
+  .workout-bar--sidebar .workout-bar__body {
+    flex: none;
+  }
+  .workout-bar--sidebar .workout-bar__rest {
+    font-size: var(--fs-xs);
+    line-height: 1.15;
+    white-space: normal;
+  }
   .workout-bar--sidebar .workout-bar__dot,
   .workout-bar--sidebar .workout-bar__text {
     display: none;
@@ -1254,6 +1276,9 @@
     padding: 0 var(--sp-3);
     font-size: var(--fs-sm);
     text-align: left;
+  }
+  .workout-bar--sidebar .workout-bar__body {
+    flex: 1;
   }
   .workout-bar--sidebar .workout-bar__dot,
   .workout-bar--sidebar .workout-bar__text {
@@ -1949,4 +1974,138 @@
   .goal-list .goal-card {
     flex: 1;
   }
+}
+
+/* ===================== Таймер отдыха ===================== */
+/* Место под закреплённую панель, чтобы она не закрывала кнопки внизу */
+.live {
+  padding-bottom: 80px;
+}
+.rest-panel,
+.rest-start {
+  position: fixed;
+  right: var(--sp-4);
+  bottom: calc(var(--bottomnav-h) + var(--safe-bottom) + var(--sp-3));
+  z-index: 31;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--c-accent);
+  background: var(--c-card);
+  color: var(--c-text);
+}
+.rest-start {
+  gap: var(--sp-2);
+  min-height: 52px;
+  padding: 0 var(--sp-4);
+  border-radius: var(--r-full);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rest-start svg {
+  color: var(--c-accent);
+}
+.rest-panel {
+  left: var(--sp-4);
+  gap: var(--sp-2);
+  min-height: 68px;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-lg);
+}
+.rest-panel__clock {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  white-space: nowrap;
+}
+.rest-panel__label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+.rest-panel__time {
+  font-size: var(--fs-metric);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.rest-panel__btn {
+  flex: none;
+  min-width: 50px;
+  height: 48px;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-sm);
+  background: var(--c-card-press);
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+.rest-panel.is-over {
+  background: var(--c-accent);
+  color: var(--c-on-accent);
+}
+.rest-panel.is-over .rest-panel__label {
+  color: var(--c-on-accent);
+}
+.rest-panel.is-over .rest-panel__btn {
+  border-color: var(--c-on-accent);
+  background: transparent;
+  color: var(--c-on-accent);
+}
+@media (min-width: 768px) {
+  .rest-panel,
+  .rest-start {
+    bottom: var(--sp-5);
+    right: var(--sp-6);
+  }
+  .rest-panel {
+    left: auto;
+    width: 380px;
+  }
+}
+
+/* ===================== Наклон ===================== */
+.set-row {
+  flex-wrap: wrap;
+}
+.set-row__extra {
+  flex: 0 0 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-left: calc(22px + var(--sp-2));
+  font-size: var(--fs-sm);
+  color: var(--c-text-2);
+}
+.set-row__extra .set-input {
+  flex: 0 0 84px;
+  height: 44px;
+}
+.set-sign {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text-2);
+  font: inherit;
+  font-size: 18px;
+  cursor: pointer;
+}
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: var(--tap);
+  font-weight: 600;
+}
+.switch-row .field__hint {
+  display: block;
+  font-weight: 500;
 }

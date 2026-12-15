@@ -33,6 +33,7 @@ export function templateContent(t: WorkoutTemplate): WorkoutContentItem[] {
       weight_kg: te.target_weight_kg,
       duration_sec: te.target_duration_sec,
       distance_m: te.target_distance_m,
+      incline_pct: null,
       is_done: false,
     })),
   }))

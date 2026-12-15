@@ -50,7 +50,7 @@ export async function listExerciseSessions(exerciseId: string, sinceIso: string 
     paired_duration: num(r.paired_duration),
     paired_distance: num(r.paired_distance),
     sets: ((r.sets as Record<string, unknown>[] | null) ?? []).map(
-      (s): SetValues => ({ reps: num(s.reps), weight_kg: num(s.weight_kg), duration_sec: num(s.duration_sec), distance_m: num(s.distance_m) }),
+      (s): SetValues => ({ reps: num(s.reps), weight_kg: num(s.weight_kg), duration_sec: num(s.duration_sec), distance_m: num(s.distance_m), incline_pct: num(s.incline_pct) }),
     ),
   }))
 }

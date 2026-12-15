@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { LuCircleAlert, LuCloud, LuCloudOff, LuDumbbell, LuFlag, LuPlay, LuRefreshCw } from 'react-icons/lu'
+import { useAccount } from '@/app/providers/AuthProvider'
 import { navigate } from '@/app/router'
 import { Button, ConfirmDialog, EmptyState, ErrorState, InlineAlert, Modal, PageSkeleton, TextField, useToast } from '@/components/ui'
 import { draftStorageKey, useActiveWorkout } from '@/features/workouts/ActiveWorkoutContext'
-import { draftToContent, exerciseFromHistory, hintFor, workoutToDraft, type DraftExercise } from '@/features/workouts/draft'
+import { draftToContent, exerciseFromHistory, hintFor, isUntouched, upgradeDraft, workoutToDraft, type DraftExercise } from '@/features/workouts/draft'
 import { workoutTitle } from '@/features/workouts/meta'
+import { RestPanel } from '@/features/workouts/RestPanel'
+import { useRestTimer } from '@/features/workouts/RestTimerContext'
 import { useWorkoutPrefs } from '@/features/workouts/useUnits'
 import { useElapsed } from '@/features/workouts/useElapsed'
 import { WorkoutEditor } from '@/features/workouts/WorkoutEditor'
@@ -96,11 +99,13 @@ function Live({ workout }: { workout: WorkoutDetail }) {
   const { units } = useWorkoutPrefs()
   const toast = useToast()
   const { refresh } = useActiveWorkout()
+  const { settings } = useAccount()
+  const { start: startRest, clear: clearRest } = useRestTimer()
   const elapsed = useElapsed(workout.started_at)
 
   const [initial] = useState(() => {
     const stored = readStored(workout.id)
-    if (stored) return { title: stored.title, exercises: stored.exercises, fromStorage: true }
+    if (stored) return { title: stored.title, exercises: upgradeDraft(stored.exercises, workout.exercises), fromStorage: true }
     return { title: workout.title ?? '', exercises: workoutToDraft(workout.exercises, units, { keepDone: true }), fromStorage: false }
   })
   const [title, setTitle] = useState(initial.title)
@@ -129,7 +134,7 @@ function Live({ workout }: { workout: WorkoutDetail }) {
           prev.map((ex) => {
             const last = byId.get(ex.exercise.id)
             if (!last) return ex
-            const empty = ex.sets.every((s) => !s.reps && !s.weight && !s.duration && !s.distance && !s.done)
+            const empty = ex.sets.every(isUntouched)
             if (empty && !initial.fromStorage) {
               const filled = exerciseFromHistory(ex.exercise, last, units)
               return { ...ex, hint: filled.hint, sets: filled.sets }
@@ -200,6 +205,7 @@ function Live({ workout }: { workout: WorkoutDetail }) {
     closed.current = true
     window.clearTimeout(timer.current)
     clearStoredDraft(workout.id)
+    clearRest()
     await refresh()
   }
 
@@ -244,7 +250,7 @@ function Live({ workout }: { workout: WorkoutDetail }) {
       )}
 
       {exercises.length === 0 && <EmptyState compact icon={<LuDumbbell size={24} />} title="Добавьте первое упражнение" text="Подходы заполнятся как в прошлый раз — останется поправить." />}
-      <WorkoutEditor exercises={exercises} setExercises={setExercises} units={units} showDone />
+      <WorkoutEditor exercises={exercises} setExercises={setExercises} units={units} showDone onSetDone={settings.rest_auto_start ? () => startRest(workout.id) : undefined} />
 
       <div className="live__actions">
         <Button block icon={<LuFlag size={18} />} onClick={() => setFinishing(true)}>
@@ -254,6 +260,8 @@ function Live({ workout }: { workout: WorkoutDetail }) {
           Отменить тренировку
         </Button>
       </div>
+
+      <RestPanel workoutId={workout.id} />
 
       {finishing && (
         <FinishModal

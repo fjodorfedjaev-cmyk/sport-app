@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Button, InlineAlert, Segmented, SelectField, TextField, useToast } from '@/components/ui'
+import { Button, InlineAlert, Segmented, SelectField, Switch, TextField, useToast } from '@/components/ui'
 import { errorMessage } from '@/lib/errors'
 import { createExercise, updateExercise } from '@/services/exercises.service'
 import type { Exercise, ExerciseKind, ExerciseTracking, MuscleGroup } from '@/types/models'
@@ -21,6 +21,7 @@ export function ExerciseForm({ exercise, onDone, onCancel }: Props) {
   const [kind, setKind] = useState<ExerciseKind>(exercise?.kind ?? 'strength')
   const [tracking, setTracking] = useState<ExerciseTracking>(exercise?.tracking ?? 'weight_reps')
   const [muscle, setMuscle] = useState<MuscleGroup>(exercise?.muscle_group ?? 'chest')
+  const [incline, setIncline] = useState(exercise?.supports_incline ?? false)
   const [error, setError] = useState<string | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -40,7 +41,7 @@ export function ExerciseForm({ exercise, onDone, onCancel }: Props) {
     setError(null)
     setBusy(true)
     try {
-      const input = { name: trimmed, kind, tracking, muscle_group: kind === 'strength' ? muscle : null }
+      const input = { name: trimmed, kind, tracking, muscle_group: kind === 'strength' ? muscle : null, supports_incline: kind === 'cardio' && incline }
       const saved = exercise ? await updateExercise(exercise.id, input) : await createExercise(input)
       toast.show(exercise ? 'Упражнение сохранено' : 'Упражнение добавлено')
       onDone(saved)
@@ -65,6 +66,15 @@ export function ExerciseForm({ exercise, onDone, onCancel }: Props) {
       />
       <Segmented label="Что записывать" value={tracking} onChange={setTracking} options={TRACKING_OPTIONS[kind]} />
       {kind === 'strength' && <SelectField label="Группа мышц" value={muscle} onChange={(e) => setMuscle(e.target.value as MuscleGroup)} options={MUSCLE_GROUPS} />}
+      {kind === 'cardio' && (
+        <div className="switch-row">
+          <span>
+            Есть наклон
+            <span className="field__hint">У подходов появится поле «Наклон, %»</span>
+          </span>
+          <Switch label="Есть наклон" checked={incline} onChange={setIncline} disabled={busy} />
+        </div>
+      )}
       <div className="button-row">
         <Button variant="secondary" onClick={onCancel} disabled={busy}>
           Отмена

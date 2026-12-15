@@ -49,18 +49,22 @@ export function formatDistance(m: number, unit: DistanceUnit) {
   return `${formatNumber(distanceFromM(m, unit), 2)} ${UNIT_LABEL.distance[unit]}`
 }
 
-/** Один подход: «8 × 60 кг», «12 повт.», «0:01:30», «5 км · 0:30:00». */
+/** Наклон: «4%», «−2,5%». */
+const formatIncline = (pct: number) => `${formatNumber(pct, 1).replace('-', '−')}%`
+
+/** Один подход: «8 × 60 кг», «12 повт.», «0:01:30», «5 км · 0:30:00 · наклон 4%». */
 export function formatSet(s: SetValues, units: Units): string {
   const parts: string[] = []
   if (s.reps !== null) parts.push(s.weight_kg !== null && s.weight_kg > 0 ? `${s.reps} × ${formatWeight(s.weight_kg, units.weight)}` : `${s.reps} повт.`)
   else if (s.weight_kg !== null && s.weight_kg > 0) parts.push(formatWeight(s.weight_kg, units.weight))
   if (s.distance_m !== null && s.distance_m > 0) parts.push(formatDistance(s.distance_m, units.distance))
   if (s.duration_sec !== null) parts.push(formatClock(s.duration_sec))
+  if (s.incline_pct !== null) parts.push(`наклон ${formatIncline(s.incline_pct)}`)
   return parts.join(' · ') || '—'
 }
 
 const sameSet = (a: SetValues, b: SetValues) =>
-  a.reps === b.reps && a.weight_kg === b.weight_kg && a.duration_sec === b.duration_sec && a.distance_m === b.distance_m
+  a.reps === b.reps && a.weight_kg === b.weight_kg && a.duration_sec === b.duration_sec && a.distance_m === b.distance_m && a.incline_pct === b.incline_pct
 
 /** Кратко о нескольких подходах: «3 × 8 × 60 кг» или «8 × 60 кг, 6 × 60 кг». */
 export function summarizeSets(sets: SetValues[], units: Units): string {
@@ -88,6 +92,7 @@ export function trimSetToTracking<T extends SetValues>(s: T, tracking: ExerciseT
     weight_kg: f.weight ? s.weight_kg : null,
     duration_sec: f.duration ? s.duration_sec : null,
     distance_m: f.distance ? s.distance_m : null,
+    incline_pct: f.duration ? s.incline_pct : null,
   }
 }
 

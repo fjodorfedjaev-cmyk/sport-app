@@ -7,6 +7,7 @@ import { useAvatarUrl } from '@/hooks/useAvatarUrl'
 import { Avatar, Logo } from '@/components/ui'
 import { ActiveWorkoutBar } from '@/features/workouts/ActiveWorkoutBar'
 import { ActiveWorkoutProvider } from '@/features/workouts/ActiveWorkoutContext'
+import { RestTimerProvider } from '@/features/workouts/RestTimerContext'
 import { GoalsProvider } from '@/features/goals/GoalsContext'
 import { QuickAddSheet } from './QuickAddSheet'
 
@@ -17,6 +18,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const hideFab = path.startsWith('/workout/') || path.startsWith('/template/') || path.startsWith('/goal/')
   return (
     <ActiveWorkoutProvider>
+      <RestTimerProvider>
       <GoalsProvider>
       <div className="shell">
         <Sidebar onQuickAdd={() => setQuickAdd(true)} />
@@ -36,6 +38,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <QuickAddSheet open={quickAdd} onClose={() => setQuickAdd(false)} />
       </div>
       </GoalsProvider>
+      </RestTimerProvider>
     </ActiveWorkoutProvider>
   )
 }

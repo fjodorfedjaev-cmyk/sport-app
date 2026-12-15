@@ -40,6 +40,13 @@ export interface UserSettings {
   dashboard_cards: DashboardCardPref[]
   /** Какие замеры показывать в форме добавления */
   measurement_fields: MeasurementField[]
+  /** Отдых между подходами по умолчанию, секунды */
+  rest_seconds: number
+  rest_auto_start: boolean
+  rest_vibrate: boolean
+  rest_sound: boolean
+  /** Не гасить экран во время тренировки */
+  keep_awake: boolean
 }
 
 export type SettingsUpdate = Partial<Omit<UserSettings, 'user_id'>>
@@ -133,6 +140,8 @@ export interface Exercise {
   tracking: ExerciseTracking
   muscle_group: MuscleGroup | null
   is_archived: boolean
+  /** Показывать «Наклон, %» у подходов (только кардио) */
+  supports_incline: boolean
 }
 
 export interface ExerciseInput {
@@ -140,6 +149,7 @@ export interface ExerciseInput {
   kind: ExerciseKind
   tracking: ExerciseTracking
   muscle_group: MuscleGroup | null
+  supports_incline: boolean
 }
 
 export interface SetValues {
@@ -147,6 +157,8 @@ export interface SetValues {
   weight_kg: number | null
   duration_sec: number | null
   distance_m: number | null
+  /** Наклон, % (только кардио) */
+  incline_pct: number | null
 }
 
 export interface WorkoutSet extends SetValues {

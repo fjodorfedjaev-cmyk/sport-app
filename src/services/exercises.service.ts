@@ -6,7 +6,7 @@ import type { Exercise, ExerciseInput, ExercisePerformance, SetValues } from '@/
 // Библиотека упражнений: системные (user_id = null, менять нельзя) и свои.
 // RLS отдаёт системные и собственные упражнения; чужие не видны.
 
-export const EXERCISE_COLUMNS = 'id, user_id, name, kind, tracking, muscle_group, is_archived'
+export const EXERCISE_COLUMNS = 'id, user_id, name, kind, tracking, muscle_group, is_archived, supports_incline'
 
 function ownError(err: unknown): AppError {
   const e = err as { code?: string }
@@ -28,6 +28,7 @@ function clean(input: ExerciseInput): ExerciseInput {
     kind: input.kind,
     tracking: input.tracking,
     muscle_group: input.kind === 'cardio' ? null : input.muscle_group,
+    supports_incline: input.kind === 'cardio' && input.supports_incline,
   }
 }
 
@@ -80,7 +81,7 @@ export async function getExerciseHistory(exerciseIds: string[], limit = 1): Prom
   if (error) throw toAppError(error)
   return ((data ?? []) as HistoryRow[]).map((r) => ({
     ...r,
-    sets: (r.sets ?? []).map((s) => ({ reps: num(s.reps), weight_kg: num(s.weight_kg), duration_sec: num(s.duration_sec), distance_m: num(s.distance_m) })),
+    sets: (r.sets ?? []).map((s) => ({ reps: num(s.reps), weight_kg: num(s.weight_kg), duration_sec: num(s.duration_sec), distance_m: num(s.distance_m), incline_pct: num(s.incline_pct) })),
   }))
 }
 
