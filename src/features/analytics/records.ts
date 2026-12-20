@@ -1,4 +1,4 @@
-import { formatWeight, formatDistance, type Units } from '@/features/workouts/meta'
+import { SIDE_NOTE, formatWeight, formatDistance, type Units } from '@/features/workouts/meta'
 import { formatClock, plural } from '@/lib/format'
 import type { PersonalRecord, RecordKind } from '@/types/models'
 import { formatPace } from './periods'
@@ -27,9 +27,9 @@ export function recordValue(r: PersonalRecord, units: Units): string {
     case 'weight_3':
     case 'weight_5':
     case 'weight_10':
-      return formatWeight(r.value, units.weight)
+      return formatWeight(r.value, units.weight, r.load_per_hand)
     case 'max_reps':
-      return reps(r.value)
+      return r.reps_per_side ? `${reps(r.value)} ${SIDE_NOTE}` : reps(r.value)
     case 'max_duration':
       return formatClock(r.value)
     case 'max_distance':
@@ -46,9 +46,9 @@ export function recordDetail(r: PersonalRecord, units: Units): string | null {
     case 'weight_3':
     case 'weight_5':
     case 'weight_10':
-      return r.reps ? `× ${reps(r.reps)}` : null
+      return r.reps ? `× ${reps(r.reps)}${r.reps_per_side ? ` ${SIDE_NOTE}` : ''}` : null
     case 'max_reps':
-      return r.weight_kg && r.weight_kg > 0 ? `с весом ${formatWeight(r.weight_kg, units.weight)}` : null
+      return r.weight_kg && r.weight_kg > 0 ? `с весом ${formatWeight(r.weight_kg, units.weight, r.load_per_hand)}` : null
     case 'max_duration':
       return r.distance_m && r.distance_m > 0 ? formatDistance(r.distance_m, units.distance) : null
     case 'max_distance':

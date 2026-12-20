@@ -175,7 +175,12 @@ export function upgradeDraft(exercises: DraftExercise[], fresh: WorkoutExercise[
   const byId = new Map(fresh.map((we) => [we.exercise_id, we.exercise]))
   return exercises.map((ex) => ({
     ...ex,
-    exercise: byId.get(ex.exercise.id) ?? { ...ex.exercise, supports_incline: ex.exercise.supports_incline ?? false },
+    exercise: byId.get(ex.exercise.id) ?? {
+      ...ex.exercise,
+      supports_incline: ex.exercise.supports_incline ?? false,
+      load_per_hand: ex.exercise.load_per_hand ?? false,
+      reps_per_side: ex.exercise.reps_per_side ?? false,
+    },
     sets: ex.sets.map((s) => ({
       ...s,
       incline: s.incline ?? '',
@@ -192,10 +197,10 @@ export function exerciseFromHistory(exercise: Exercise, last: ExercisePerformanc
     exercise,
     note: '',
     sets: last?.sets.length ? last.sets.map((s) => setToDraft(exercise.supports_incline ? s : { ...s, incline_pct: null }, units)) : [emptySet()],
-    hint: last?.sets.length ? `в прошлый раз: ${summarizeSets(last.sets, units)}` : null,
+    hint: hintFor(last, units, exercise),
   }
 }
 
-export function hintFor(last: ExercisePerformance | undefined, units: Units) {
-  return last?.sets.length ? `в прошлый раз: ${summarizeSets(last.sets, units)}` : null
+export function hintFor(last: ExercisePerformance | undefined, units: Units, exercise?: Exercise) {
+  return last?.sets.length ? `в прошлый раз: ${summarizeSets(last.sets, units, exercise)}` : null
 }

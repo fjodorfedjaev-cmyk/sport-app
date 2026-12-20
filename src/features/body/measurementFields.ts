@@ -18,6 +18,7 @@ export const MEASUREMENT_FIELDS: MeasurementFieldDef[] = [
   { key: 'shoulders_cm', label: 'Плечи', kind: 'length', min: 50, max: 250 },
   { key: 'neck_cm', label: 'Шея', kind: 'length', min: 20, max: 80 },
   { key: 'biceps_cm', label: 'Бицепс', kind: 'length', min: 10, max: 80 },
+  { key: 'forearm_cm', label: 'Предплечье', kind: 'length', min: 15, max: 60 },
   { key: 'thigh_cm', label: 'Бедро (одно)', kind: 'length', min: 20, max: 120 },
   { key: 'calf_cm', label: 'Икра', kind: 'length', min: 15, max: 80 },
   { key: 'body_fat_pct', label: 'Процент жира', kind: 'percent', min: 2, max: 70 },

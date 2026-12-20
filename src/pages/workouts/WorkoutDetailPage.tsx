@@ -4,7 +4,7 @@ import type { PageProps } from '@/app/routes'
 import { Link, Redirect, navigate } from '@/app/router'
 import { Badge, Button, ButtonLink, Card, ConfirmDialog, ErrorState, InlineAlert, Modal, PageHeader, PageSkeleton, TextField, useToast } from '@/components/ui'
 import { useActiveWorkout } from '@/features/workouts/ActiveWorkoutContext'
-import { formatDistance, formatSet, workoutTitle } from '@/features/workouts/meta'
+import { SIDE_NOTE, formatDistance, formatSet, workoutTitle } from '@/features/workouts/meta'
 import { useWorkoutPrefs } from '@/features/workouts/useUnits'
 import { useAsync } from '@/hooks/useAsync'
 import { useDataChange } from '@/lib/dataEvents'
@@ -96,6 +96,7 @@ function Detail({ workout }: { workout: WorkoutDetail }) {
       <div className="detail-list">
         {workout.exercises.map((we, i) => (
           <Card key={`${we.exercise_id}-${i}`} title={we.exercise.name} action={we.exercise.is_archived ? <Badge>в архиве</Badge> : undefined}>
+            {we.exercise.reps_per_side && we.sets.some((s) => s.reps !== null) && <p className="muted">Повторы {SIDE_NOTE}</p>}
             {we.note && <p className="muted">{we.note}</p>}
             {we.sets.length === 0 ? (
               <p className="muted">Без подходов</p>
@@ -104,7 +105,7 @@ function Detail({ workout }: { workout: WorkoutDetail }) {
                 {we.sets.map((set, j) => (
                   <li key={j} className="detail-sets__row">
                     <span className="detail-sets__n num">{j + 1}</span>
-                    <span className="num">{formatSet(set, units)}</span>
+                    <span className="num">{formatSet(set, units, we.exercise)}</span>
                   </li>
                 ))}
               </ol>
@@ -181,7 +182,7 @@ function SaveTemplateModal({ workout, onClose }: { workout: WorkoutDetail; onClo
       <div className="form-stack">
         {error && <InlineAlert>{error}</InlineAlert>}
         <TextField label="Название шаблона" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} autoComplete="off" autoFocus />
-        <p className="muted">Упражнения, число подходов и значения последнего подхода станут целями шаблона. Их можно поменять потом.</p>
+        <p className="muted">Упражнения и все подходы этой тренировки попадут в шаблон. Их можно поменять потом.</p>
       </div>
     </Modal>
   )

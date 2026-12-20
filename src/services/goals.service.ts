@@ -8,7 +8,7 @@ import type { Goal, GoalInput, GoalType, GoalUpdate, GoalValue, MeasurementField
 // Текущие значения считает функция goal_values (security invoker — только свои записи).
 
 const COLUMNS =
-  'id, type, title, exercise_id, measurement_field, target_value, target_reps, target_duration_sec, target_weeks, start_value, deadline, status, reached_at, reach_prompt_answered, completed_at, final_value, created_at, exercise:exercises(id, name, kind, tracking, is_archived)'
+  'id, type, title, exercise_id, measurement_field, target_value, target_reps, target_duration_sec, target_weeks, start_value, deadline, status, reached_at, reach_prompt_answered, completed_at, final_value, created_at, exercise:exercises(id, name, kind, tracking, is_archived, load_per_hand, reps_per_side)'
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v))
 

@@ -8,7 +8,7 @@ import type { Exercise } from '@/types/models'
 import { copySet, exerciseFromHistory, isUntouched, readSet, showsIncline, type DraftExercise, type DraftSet, type SetField } from './draft'
 import { DurationInput } from './DurationInput'
 import { ExercisePicker } from './ExercisePicker'
-import { exerciseSubtitle, setFields, type Units } from './meta'
+import { exerciseSubtitle, setFields, weightUnitLabel, type Units } from './meta'
 
 // Редактор содержимого тренировки: упражнения, подходы, «+ подход», «+ упражнение».
 // Используется на экране идущей тренировки, в записи прошедшей и при правке.
@@ -21,9 +21,11 @@ interface Props {
   showDone: boolean
   /** Подход отметили «сделано» (не вызывается, когда отметку снимают) */
   onSetDone?: () => void
+  /** Где редактируем: тренировка или шаблон (текст подтверждения удаления) */
+  context?: 'workout' | 'template'
 }
 
-export function WorkoutEditor({ exercises, setExercises, units, showDone, onSetDone }: Props) {
+export function WorkoutEditor({ exercises, setExercises, units, showDone, onSetDone, context = 'workout' }: Props) {
   const toast = useToast()
   const [picking, setPicking] = useState(false)
 
@@ -69,6 +71,7 @@ export function WorkoutEditor({ exercises, setExercises, units, showDone, onSetD
           units={units}
           showDone={showDone}
           onSetDone={onSetDone}
+          context={context}
           onChange={(fn) => update(ex.key, fn)}
           onMove={(dir) => move(i, dir)}
           onRemove={() => setExercises((prev) => prev.filter((x) => x.key !== ex.key))}
@@ -89,12 +92,13 @@ interface CardProps {
   units: Units
   showDone: boolean
   onSetDone?: () => void
+  context: 'workout' | 'template'
   onChange: (fn: (ex: DraftExercise) => DraftExercise) => void
   onMove: (dir: -1 | 1) => void
   onRemove: () => void
 }
 
-function ExerciseCard({ ex, index, total, units, showDone, onSetDone, onChange, onMove, onRemove }: CardProps) {
+function ExerciseCard({ ex, index, total, units, showDone, onSetDone, context, onChange, onMove, onRemove }: CardProps) {
   const [confirm, setConfirm] = useState(false)
   const f = setFields(ex.exercise.tracking)
   const incline = showsIncline(ex)
@@ -122,7 +126,7 @@ function ExerciseCard({ ex, index, total, units, showDone, onSetDone, onChange, 
 
       {confirm && (
         <div className="wx__confirm" role="alert">
-          <span>Убрать упражнение из тренировки?</span>
+          <span>{context === 'template' ? 'Убрать упражнение из шаблона?' : 'Убрать упражнение из тренировки?'}</span>
           <div className="button-row">
             <Button size="sm" variant="secondary" onClick={() => setConfirm(false)}>
               Нет
@@ -136,8 +140,8 @@ function ExerciseCard({ ex, index, total, units, showDone, onSetDone, onChange, 
 
       <div className="set-head" aria-hidden="true">
         <span className="set-row__n">№</span>
-        {f.weight && <span className="set-head__col">{UNIT_LABEL.weight[units.weight]}</span>}
-        {f.reps && <span className="set-head__col">повт.</span>}
+        {f.weight && <span className="set-head__col">{weightUnitLabel(units.weight, ex.exercise.load_per_hand)}</span>}
+        {f.reps && <span className="set-head__col">{ex.exercise.reps_per_side ? 'на сторону' : 'повт.'}</span>}
         {f.duration && <span className="set-head__col set-head__col--wide">время</span>}
         {f.distance && <span className="set-head__col">{UNIT_LABEL.distance[units.distance]}</span>}
         {showDone && <span className="set-head__check" />}
@@ -198,10 +202,10 @@ function SetRow({ n, set, ex, units, showDone, incline, onSetDone, onChange, onR
           className={cls('weight')}
           inputMode="decimal"
           autoComplete="off"
-          placeholder="0"
+          placeholder="свой"
           value={set.weight}
           onChange={(e) => onChange({ weight: e.target.value })}
-          aria-label={`${name}: вес, ${UNIT_LABEL.weight[units.weight]}`}
+          aria-label={`${name}: вес, ${weightUnitLabel(units.weight, ex.exercise.load_per_hand)}, пусто — свой вес`}
           aria-invalid={invalid.has('weight') || undefined}
         />
       )}

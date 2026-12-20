@@ -1,12 +1,16 @@
 import type { IconType } from 'react-icons'
 import { LuCalendarCheck, LuDumbbell, LuFootprints, LuRepeat, LuRuler, LuScale } from 'react-icons/lu'
 import { MEASUREMENT_FIELDS } from '@/features/body/measurementFields'
-import { formatDistance, formatWeight } from '@/features/workouts/meta'
+import { SIDE_NOTE, formatDistance, formatWeight, weightUnitLabel } from '@/features/workouts/meta'
 import { formatClock, formatNumber, plural } from '@/lib/format'
 import { UNIT_LABEL, distanceFromM, distanceToM, lengthFromCm, lengthToCm, weightForInput, weightToKg } from '@/lib/units'
 import type { DistanceUnit, Exercise, Goal, GoalType, LengthUnit, MeasurementField, WeightUnit } from '@/types/models'
 
 // Описание видов целей, единицы и подписи. В базе всё метрическое.
+// Для гантелей (load_per_hand) вес цели — одна гантель: подпись «кг/рука».
+
+/** Признаки упражнения цели для подписей. */
+export type GoalExerciseFlags = { load_per_hand?: boolean; reps_per_side?: boolean } | null | undefined
 
 export interface GoalUnits {
   weight: WeightUnit
@@ -38,11 +42,12 @@ export function measurementDef(field: MeasurementField | null) {
 }
 
 /** Подпись единицы для поля ввода цели. */
-export function targetSuffix(type: GoalType, units: GoalUnits, field: MeasurementField | null): string {
+export function targetSuffix(type: GoalType, units: GoalUnits, field: MeasurementField | null, ex?: GoalExerciseFlags): string {
   switch (type) {
     case 'body_weight':
-    case 'exercise_weight':
       return UNIT_LABEL.weight[units.weight]
+    case 'exercise_weight':
+      return weightUnitLabel(units.weight, !!ex?.load_per_hand)
     case 'exercise_reps':
       return 'повт.'
     case 'cardio':
@@ -90,12 +95,17 @@ export function isTimedCardio(g: Pick<Goal, 'type' | 'target_duration_sec'>) {
 }
 
 /** Значение прогресса (текущее, стартовое, итоговое) с единицей. */
-export function formatGoalValue(g: Pick<Goal, 'type' | 'target_duration_sec' | 'measurement_field'>, value: number | null, units: GoalUnits): string {
+export function formatGoalValue(
+  g: Pick<Goal, 'type' | 'target_duration_sec' | 'measurement_field'> & { exercise?: GoalExerciseFlags },
+  value: number | null,
+  units: GoalUnits,
+): string {
   if (value === null) return '—'
   switch (g.type) {
     case 'body_weight':
-    case 'exercise_weight':
       return formatWeight(value, units.weight)
+    case 'exercise_weight':
+      return formatWeight(value, units.weight, !!g.exercise?.load_per_hand)
     case 'exercise_reps':
       return `${formatNumber(value, 0)} повт.`
     case 'cardio':
@@ -118,12 +128,14 @@ export function goalTargetValue(g: Pick<Goal, 'type' | 'target_value' | 'target_
 
 /** Полная формулировка цели: «100 кг × 5», «5 км за 0:25:00», «3 раза в неделю, 4 недели подряд». */
 export function describeTarget(
-  g: Pick<Goal, 'type' | 'target_value' | 'target_reps' | 'target_duration_sec' | 'target_weeks' | 'measurement_field'>,
+  g: Pick<Goal, 'type' | 'target_value' | 'target_reps' | 'target_duration_sec' | 'target_weeks' | 'measurement_field'> & { exercise?: GoalExerciseFlags },
   units: GoalUnits,
 ): string {
   switch (g.type) {
     case 'exercise_weight':
-      return `${formatWeight(g.target_value, units.weight)}${g.target_reps && g.target_reps > 1 ? ` × ${g.target_reps}` : ''}`
+      return `${formatWeight(g.target_value, units.weight, !!g.exercise?.load_per_hand)}${g.target_reps && g.target_reps > 1 ? ` × ${g.target_reps}` : ''}`
+    case 'exercise_reps':
+      return `${formatNumber(g.target_value, 0)} повт.${g.exercise?.reps_per_side ? ` ${SIDE_NOTE}` : ''}`
     case 'cardio':
       return `${formatDistance(g.target_value, units.distance)}${g.target_duration_sec ? ` быстрее ${formatClock(g.target_duration_sec)}` : ''}`
     case 'frequency': {
@@ -139,10 +151,11 @@ export function describeTarget(
 /** Автоматическое название: «Жим штанги лёжа 100 кг», «Вес 75 кг», «Талия 80 см». */
 export function autoTitle(
   g: Pick<Goal, 'type' | 'target_value' | 'target_reps' | 'target_duration_sec' | 'target_weeks' | 'measurement_field'>,
-  exerciseName: string | null,
+  exercise: ({ name: string } & GoalExerciseFlags) | null,
   units: GoalUnits,
 ): string {
-  const target = describeTarget(g, units)
+  const exerciseName = exercise?.name ?? null
+  const target = describeTarget({ ...g, exercise }, units)
   let title: string
   switch (g.type) {
     case 'body_weight':
@@ -162,5 +175,5 @@ export function autoTitle(
 
 /** Название цели для показа: своё, если задано, иначе автоматическое в текущих единицах. */
 export function goalTitle(g: Goal, units: GoalUnits): string {
-  return g.title ?? autoTitle(g, g.exercise?.name ?? null, units)
+  return g.title ?? autoTitle(g, g.exercise, units)
 }

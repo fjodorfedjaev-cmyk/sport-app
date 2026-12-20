@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { LuDumbbell } from 'react-icons/lu'
 import { Card, Chart, EmptyState, ErrorState, Segmented } from '@/components/ui'
 import { AnalyticsSkeleton, ExercisePicker, SessionList, Toolbar } from '@/features/analytics/common'
+import { weightUnitLabel } from '@/features/workouts/meta'
 import { daysAgo } from '@/features/analytics/periods'
 import { perDay } from '@/features/analytics/series'
 import { useWorkoutPrefs } from '@/features/workouts/useUnits'
@@ -59,7 +60,10 @@ function StrengthView({ exercises }: { exercises: AnalyticsExercise[] }) {
   const firstDay = sessions.length ? dayNumber(dayKey(sessions[0].started_at, timeZone)) : today
   const fromDay = sinceDay ?? Math.min(firstDay, today - 6)
   const withYear = period !== '3m'
-  const wLabel = UNIT_LABEL.weight[units.weight]
+  // Гантели: вес одной гантели («кг/рука»), а тоннаж — уже ×2, в обычных кг
+  const wLabel = weightUnitLabel(units.weight, exercise.load_per_hand)
+  const tLabel = UNIT_LABEL.weight[units.weight]
+  const hasWeight = sessions.some((s) => s.best_weight !== null)
   const common = { fromDay, toDay: today, withYear, emptyText: 'За этот период выполнений нет' }
 
   return (
@@ -78,7 +82,7 @@ function StrengthView({ exercises }: { exercises: AnalyticsExercise[] }) {
               ? `${sessions.length} ${plural(sessions.length, 'тренировка', 'тренировки', 'тренировок')} с этим упражнением за период`
               : 'За этот период выполнений нет'}
           </p>
-          {exercise.tracking === 'weight_reps' && (
+          {exercise.tracking === 'weight_reps' && hasWeight && (
             <>
               <Card title="Лучший вес" className="chart-card">
                 <Chart
@@ -103,15 +107,15 @@ function StrengthView({ exercises }: { exercises: AnalyticsExercise[] }) {
                   type="bar"
                   title={`Тоннаж за тренировку: ${exercise.name}`}
                   points={perDay(sessions, timeZone, (s) => weightFromKg(s.tonnage, units.weight), 'sum')}
-                  formatValue={(v) => `${formatNumber(v, 0)} ${wLabel}`}
+                  formatValue={(v) => `${formatNumber(v, 0)} ${tLabel}`}
                   formatTick={(v) => formatNumber(v, 0)}
                   {...common}
                 />
               </Card>
             </>
           )}
-          {exercise.tracking === 'reps' && (
-            <Card title="Больше всего повторов за подход" className="chart-card">
+          {(exercise.tracking === 'reps' || (exercise.tracking === 'weight_reps' && !hasWeight)) && (
+            <Card title={exercise.reps_per_side ? 'Больше всего повторов за подход (на сторону)' : 'Больше всего повторов за подход'} className="chart-card">
               <Chart
                 title={`Повторы за подход: ${exercise.name}`}
                 points={perDay(sessions, timeZone, (s) => s.max_reps)}
@@ -132,7 +136,7 @@ function StrengthView({ exercises }: { exercises: AnalyticsExercise[] }) {
               />
             </Card>
           )}
-          <SessionList sessions={sessions} units={units} timeZone={timeZone} />
+          <SessionList sessions={sessions} units={units} timeZone={timeZone} flags={exercise} />
         </>
       )}
     </div>

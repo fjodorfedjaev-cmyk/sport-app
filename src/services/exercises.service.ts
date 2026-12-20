@@ -6,7 +6,7 @@ import type { Exercise, ExerciseInput, ExercisePerformance, SetValues } from '@/
 // Библиотека упражнений: системные (user_id = null, менять нельзя) и свои.
 // RLS отдаёт системные и собственные упражнения; чужие не видны.
 
-export const EXERCISE_COLUMNS = 'id, user_id, name, kind, tracking, muscle_group, is_archived, supports_incline'
+export const EXERCISE_COLUMNS = 'id, user_id, name, kind, tracking, muscle_group, is_archived, supports_incline, load_per_hand, reps_per_side'
 
 function ownError(err: unknown): AppError {
   const e = err as { code?: string }
@@ -29,6 +29,8 @@ function clean(input: ExerciseInput): ExerciseInput {
     tracking: input.tracking,
     muscle_group: input.kind === 'cardio' ? null : input.muscle_group,
     supports_incline: input.kind === 'cardio' && input.supports_incline,
+    load_per_hand: input.tracking === 'weight_reps' && input.load_per_hand,
+    reps_per_side: (input.tracking === 'weight_reps' || input.tracking === 'reps') && input.reps_per_side,
   }
 }
 

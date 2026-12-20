@@ -30,19 +30,31 @@ export const TRACKING_OPTIONS: Record<ExerciseKind, { value: ExerciseTracking; l
   ],
 }
 
+/** «на каждую сторону» — повторы делаются на каждую руку/ногу по очереди. */
+export const SIDE_NOTE = 'на каждую сторону'
+
 export function exerciseSubtitle(e: Exercise) {
   if (e.kind === 'cardio') return e.tracking === 'cardio' ? 'Кардио · время и дистанция' : 'Кардио · время'
-  const how = e.tracking === 'weight_reps' ? 'вес и повторы' : e.tracking === 'reps' ? 'повторы' : 'время'
-  return `${e.muscle_group ? MUSCLE_LABEL[e.muscle_group] : 'Силовое'} · ${how}`
+  const how = e.tracking === 'weight_reps' ? (e.load_per_hand ? 'вес на руку и повторы' : 'вес и повторы') : e.tracking === 'reps' ? 'повторы' : 'время'
+  const side = e.reps_per_side && e.tracking !== 'duration' ? ` ${SIDE_NOTE}` : ''
+  return `${e.muscle_group ? MUSCLE_LABEL[e.muscle_group] : 'Силовое'} · ${how}${side}`
 }
+
+/** Признаки упражнения для подписей: «кг/рука», «свой вес», «на каждую сторону». */
+export type LoadFlags = Partial<Pick<Exercise, 'tracking' | 'load_per_hand' | 'reps_per_side'>> | null | undefined
 
 export interface Units {
   weight: WeightUnit
   distance: DistanceUnit
 }
 
-export function formatWeight(kg: number, unit: WeightUnit) {
-  return `${formatNumber(weightFromKg(kg, unit), 1)} ${UNIT_LABEL.weight[unit]}`
+/** «кг» или «кг/рука» (вес одной гантели). */
+export function weightUnitLabel(unit: WeightUnit, perHand?: boolean) {
+  return perHand ? `${UNIT_LABEL.weight[unit]}/рука` : UNIT_LABEL.weight[unit]
+}
+
+export function formatWeight(kg: number, unit: WeightUnit, perHand = false) {
+  return `${formatNumber(weightFromKg(kg, unit), 1)} ${weightUnitLabel(unit, perHand)}`
 }
 
 export function formatDistance(m: number, unit: DistanceUnit) {
@@ -52,11 +64,17 @@ export function formatDistance(m: number, unit: DistanceUnit) {
 /** Наклон: «4%», «−2,5%». */
 const formatIncline = (pct: number) => `${formatNumber(pct, 1).replace('-', '−')}%`
 
-/** Один подход: «8 × 60 кг», «12 повт.», «0:01:30», «5 км · 0:30:00 · наклон 4%». */
-export function formatSet(s: SetValues, units: Units): string {
+/**
+ * Один подход: «8 × 60 кг», «8 × 24 кг/рука», «12 × свой вес», «12 повт.», «0:01:30»,
+ * «5 км · 0:30:00 · наклон 4%». ex — признаки упражнения (вес на руку, вес необязателен).
+ */
+export function formatSet(s: SetValues, units: Units, ex?: LoadFlags): string {
   const parts: string[] = []
-  if (s.reps !== null) parts.push(s.weight_kg !== null && s.weight_kg > 0 ? `${s.reps} × ${formatWeight(s.weight_kg, units.weight)}` : `${s.reps} повт.`)
-  else if (s.weight_kg !== null && s.weight_kg > 0) parts.push(formatWeight(s.weight_kg, units.weight))
+  const perHand = !!ex?.load_per_hand
+  if (s.reps !== null) {
+    if (s.weight_kg !== null && s.weight_kg > 0) parts.push(`${s.reps} × ${formatWeight(s.weight_kg, units.weight, perHand)}`)
+    else parts.push(ex?.tracking === 'weight_reps' ? `${s.reps} × свой вес` : `${s.reps} повт.`)
+  } else if (s.weight_kg !== null && s.weight_kg > 0) parts.push(formatWeight(s.weight_kg, units.weight, perHand))
   if (s.distance_m !== null && s.distance_m > 0) parts.push(formatDistance(s.distance_m, units.distance))
   if (s.duration_sec !== null) parts.push(formatClock(s.duration_sec))
   if (s.incline_pct !== null) parts.push(`наклон ${formatIncline(s.incline_pct)}`)
@@ -66,11 +84,12 @@ export function formatSet(s: SetValues, units: Units): string {
 const sameSet = (a: SetValues, b: SetValues) =>
   a.reps === b.reps && a.weight_kg === b.weight_kg && a.duration_sec === b.duration_sec && a.distance_m === b.distance_m && a.incline_pct === b.incline_pct
 
-/** Кратко о нескольких подходах: «3 × 8 × 60 кг» или «8 × 60 кг, 6 × 60 кг». */
-export function summarizeSets(sets: SetValues[], units: Units): string {
+/** Кратко о нескольких подходах: «3 × 8 × 60 кг» или «8 × 60 кг, 6 × 60 кг» (+ «, на каждую сторону»). */
+export function summarizeSets(sets: SetValues[], units: Units, ex?: LoadFlags): string {
   if (!sets.length) return 'без подходов'
-  if (sets.length > 1 && sets.every((s) => sameSet(s, sets[0]))) return `${sets.length} × ${formatSet(sets[0], units)}`
-  return sets.map((s) => formatSet(s, units)).join(', ')
+  const text =
+    sets.length > 1 && sets.every((s) => sameSet(s, sets[0])) ? `${sets.length} × ${formatSet(sets[0], units, ex)}` : sets.map((s) => formatSet(s, units, ex)).join(', ')
+  return ex?.reps_per_side && sets.some((s) => s.reps !== null) ? `${text}, ${SIDE_NOTE}` : text
 }
 
 /** Что показывать в строке подхода для способа учёта. */

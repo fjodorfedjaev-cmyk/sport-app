@@ -77,7 +77,7 @@ function TypeStep({ onPick }: { onPick: (t: GoalType) => void }) {
   )
 }
 
-type PickedExercise = Pick<Exercise, 'id' | 'name' | 'tracking'>
+type PickedExercise = Pick<Exercise, 'id' | 'name' | 'tracking' | 'load_per_hand' | 'reps_per_side'>
 
 interface Draft {
   exercise: PickedExercise | null
@@ -108,7 +108,8 @@ async function loadCurrent(type: GoalType, d: Draft, timeZone: string, weekStart
     completed_at: null,
     final_value: null,
     created_at: new Date().toISOString(),
-    exercise: null,
+    // Для подписей «кг/рука» и «на каждую сторону»
+    exercise: d.exercise ? { ...d.exercise, kind: 'strength' as const, is_archived: false } : null,
   } satisfies Goal
   if (type === 'frequency') {
     const since = dayStartIso(dayKeyFromNumber(dayNumber(todayKey(timeZone)) - FREQUENCY_LOOKBACK_WEEKS * 7), timeZone)
@@ -210,7 +211,7 @@ function FieldsStep({ type, goal, onChangeType }: { type: GoalType; goal: Goal |
     target_weeks: draft.weeks,
     measurement_field: type === 'measurement' ? field : null,
   }
-  const suggested = draft.targetMetric !== null ? autoTitle(goalShape, exercise?.name ?? null, units) : ''
+  const suggested = draft.targetMetric !== null ? autoTitle(goalShape, exercise, units) : ''
   // Своё название — только если его ввели вручную; иначе title = null и оно собирается на лету
   const [title, setTitle] = useState(goal?.title ?? '')
   const [titleTouched, setTitleTouched] = useState(goal ? goal.title !== null : false)
@@ -235,7 +236,7 @@ function FieldsStep({ type, goal, onChangeType }: { type: GoalType; goal: Goal |
     const wholeOnly = type === 'exercise_reps' || type === 'frequency'
     if (v === null) next.target = 'Укажите цель.'
     else if (v < minV || v > maxV || (wholeOnly && !Number.isInteger(v))) {
-      next.target = `${wholeOnly ? 'Целое число' : 'Число'} от ${rangeHint(minV)} до ${rangeHint(maxV)} ${targetSuffix(type, units, field)}.`
+      next.target = `${wholeOnly ? 'Целое число' : 'Число'} от ${rangeHint(minV)} до ${rangeHint(maxV)} ${targetSuffix(type, units, field, exercise)}.`
     }
     if (type === 'exercise_weight' && reps.trim()) {
       const r = intOrNull(reps)
@@ -353,7 +354,7 @@ function FieldsStep({ type, goal, onChangeType }: { type: GoalType; goal: Goal |
         <TextField
           label={targetLabel(type)}
           inputMode={decimalInput ? 'decimal' : 'numeric'}
-          suffix={targetSuffix(type, units, field)}
+          suffix={targetSuffix(type, units, field, exercise)}
           value={target}
           onChange={(e) => setTarget(e.target.value)}
           error={errors.target}

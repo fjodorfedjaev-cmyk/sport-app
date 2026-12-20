@@ -1291,31 +1291,43 @@
 }
 
 /* Экран идущей тренировки */
-.live__head {
+/* Узкая полоса сверху: время и название, видна при прокрутке */
+.live__bar {
+  position: sticky;
+  top: calc(var(--topbar-h) + var(--safe-top));
+  z-index: 15;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
+  gap: var(--sp-2);
+  min-height: 52px;
+  padding: var(--sp-1) 0;
+  background: var(--c-bg);
+  border-bottom: 1px solid var(--c-border);
 }
-.live__timer {
-  font-size: var(--fs-metric);
+@media (min-width: 768px) {
+  .live__bar {
+    top: 0;
+  }
+}
+.live__clock {
+  flex: none;
+  font-size: var(--fs-lg);
   font-weight: 800;
-  letter-spacing: -0.02em;
   color: var(--c-accent);
 }
 .live__title {
-  width: 100%;
-  min-height: 48px;
-  padding: 0 var(--sp-3);
-  margin: 0 calc(var(--sp-3) * -1);
-  width: calc(100% + var(--sp-3) * 2);
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 var(--sp-2);
   border: 1px solid transparent;
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--c-text);
   font: inherit;
-  font-size: var(--fs-xl);
-  font-weight: 800;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  text-overflow: ellipsis;
   outline: none;
 }
 .live__title:hover,
@@ -1327,10 +1339,11 @@
   color: var(--c-text);
 }
 .save-ind {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   color: var(--c-text-3);
   white-space: nowrap;
 }
@@ -2145,4 +2158,58 @@
 .switch-row .field__hint {
   display: block;
   font-weight: 500;
+}
+
+/* Плитка «Активные цели» на главной */
+.goal-mini-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.goal-mini {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) 0;
+  border-top: 1px solid var(--c-border);
+  color: var(--c-text);
+  min-width: 0;
+}
+.goal-mini-list li:first-child .goal-mini {
+  border-top: 0;
+  padding-top: 0;
+}
+.goal-mini:hover .goal-mini__title {
+  color: var(--c-accent);
+}
+.goal-mini__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.goal-mini__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.goal-mini__value {
+  flex: none;
+  color: var(--c-text-2);
+  font-size: var(--fs-sm);
+}
+.goal-mini-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 40px;
+  margin-top: var(--sp-1);
+  color: var(--c-accent);
+  font-size: var(--fs-sm);
+  font-weight: 600;
 }

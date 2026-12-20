@@ -73,6 +73,7 @@ export type MeasurementField =
   | 'shoulders_cm'
   | 'neck_cm'
   | 'biceps_cm'
+  | 'forearm_cm'
   | 'thigh_cm'
   | 'calf_cm'
   | 'body_fat_pct'
@@ -141,6 +142,10 @@ export interface Exercise {
   is_archived: boolean
   /** Показывать «Наклон, %» у подходов (только кардио) */
   supports_incline: boolean
+  /** Вес — одна гантель («кг/рука»); тоннаж ×2 */
+  load_per_hand: boolean
+  /** Повторы — на каждую сторону по очереди */
+  reps_per_side: boolean
 }
 
 export interface ExerciseInput {
@@ -149,6 +154,8 @@ export interface ExerciseInput {
   tracking: ExerciseTracking
   muscle_group: MuscleGroup | null
   supports_incline: boolean
+  load_per_hand: boolean
+  reps_per_side: boolean
 }
 
 export interface SetValues {
@@ -204,17 +211,11 @@ export interface WorkoutContentItem {
   sets: WorkoutSet[]
 }
 
-export interface TemplateTargets {
-  target_sets: number
-  target_reps: number | null
-  target_weight_kg: number | null
-  target_duration_sec: number | null
-  target_distance_m: number | null
-}
-
-export interface TemplateExercise extends TemplateTargets {
+/** Упражнение шаблона: подходы по отдельности (кг, метры, секунды, наклон в %). */
+export interface TemplateExercise {
   exercise_id: string
   exercise: Exercise
+  sets: SetValues[]
 }
 
 export interface WorkoutTemplate {
@@ -224,8 +225,9 @@ export interface WorkoutTemplate {
   exercises: TemplateExercise[]
 }
 
-export interface TemplateContentItem extends TemplateTargets {
+export interface TemplateContentItem {
   exercise_id: string
+  sets: SetValues[]
 }
 
 /** Одно выполнение упражнения в завершённой тренировке. */
@@ -266,7 +268,7 @@ export interface Goal {
   completed_at: string | null
   final_value: number | null
   created_at: string
-  exercise: Pick<Exercise, 'id' | 'name' | 'kind' | 'tracking' | 'is_archived'> | null
+  exercise: Pick<Exercise, 'id' | 'name' | 'kind' | 'tracking' | 'is_archived' | 'load_per_hand' | 'reps_per_side'> | null
 }
 
 export interface GoalInput {
@@ -313,6 +315,8 @@ export interface AnalyticsExercise {
   is_archived: boolean
   sessions: number
   last_at: string
+  load_per_hand: boolean
+  reps_per_side: boolean
 }
 
 export interface ExerciseSession {
@@ -345,4 +349,6 @@ export interface PersonalRecord {
   distance_m: number | null
   workout_id: string
   achieved_at: string
+  load_per_hand: boolean
+  reps_per_side: boolean
 }

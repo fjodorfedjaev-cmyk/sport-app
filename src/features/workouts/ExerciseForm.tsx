@@ -22,6 +22,8 @@ export function ExerciseForm({ exercise, onDone, onCancel }: Props) {
   const [tracking, setTracking] = useState<ExerciseTracking>(exercise?.tracking ?? 'weight_reps')
   const [muscle, setMuscle] = useState<MuscleGroup>(exercise?.muscle_group ?? 'chest')
   const [incline, setIncline] = useState(exercise?.supports_incline ?? false)
+  const [perHand, setPerHand] = useState(exercise?.load_per_hand ?? false)
+  const [perSide, setPerSide] = useState(exercise?.reps_per_side ?? false)
   const [error, setError] = useState<string | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -41,7 +43,10 @@ export function ExerciseForm({ exercise, onDone, onCancel }: Props) {
     setError(null)
     setBusy(true)
     try {
-      const input = { name: trimmed, kind, tracking, muscle_group: kind === 'strength' ? muscle : null, supports_incline: kind === 'cardio' && incline }
+      const input = { name: trimmed, kind, tracking, muscle_group: kind === 'strength' ? muscle : null, supports_incline: kind === 'cardio' && incline,
+        load_per_hand: tracking === 'weight_reps' && perHand,
+        reps_per_side: (tracking === 'weight_reps' || tracking === 'reps') && perSide,
+      }
       const saved = exercise ? await updateExercise(exercise.id, input) : await createExercise(input)
       toast.show(exercise ? 'Упражнение сохранено' : 'Упражнение добавлено')
       onDone(saved)
@@ -73,6 +78,24 @@ export function ExerciseForm({ exercise, onDone, onCancel }: Props) {
             <span className="field__hint">У подходов появится поле «Наклон, %»</span>
           </span>
           <Switch label="Есть наклон" checked={incline} onChange={setIncline} disabled={busy} />
+        </div>
+      )}
+      {tracking === 'weight_reps' && (
+        <div className="switch-row">
+          <span>
+            Вес на одну руку (гантели)
+            <span className="field__hint">Вес — одна гантель, подпись «кг/рука»; в тоннаже ×2</span>
+          </span>
+          <Switch label="Вес на одну руку (гантели)" checked={perHand} onChange={setPerHand} disabled={busy} />
+        </div>
+      )}
+      {(tracking === 'weight_reps' || tracking === 'reps') && (
+        <div className="switch-row">
+          <span>
+            Повторы на каждую сторону
+            <span className="field__hint">Руки или ноги по очереди: повторы — на каждую</span>
+          </span>
+          <Switch label="Повторы на каждую сторону" checked={perSide} onChange={setPerSide} disabled={busy} />
         </div>
       )}
       <div className="button-row">

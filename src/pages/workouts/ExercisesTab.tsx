@@ -181,7 +181,7 @@ function ExerciseDetails({ exercise, onClose }: { exercise: Exercise; onClose: (
                 <li key={`${p.workout_id}-${i}`}>
                   <Link to={`/workout/${p.workout_id}`} className="perf-row" onClick={onClose}>
                     <span className="perf-row__date">{formatDayLabel(dayKey(p.started_at, timeZone), timeZone)}</span>
-                    <span className="perf-row__sets num">{summarizeSets(p.sets, units)}</span>
+                    <span className="perf-row__sets num">{summarizeSets(p.sets, units, exercise)}</span>
                   </Link>
                 </li>
               ))}

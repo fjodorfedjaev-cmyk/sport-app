@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { LuChevronRight } from 'react-icons/lu'
 import { Link } from '@/app/router'
 import { SelectField, Skeleton } from '@/components/ui'
-import { summarizeSets, workoutTitle, type Units } from '@/features/workouts/meta'
+import { summarizeSets, workoutTitle, type LoadFlags, type Units } from '@/features/workouts/meta'
 import { dayKey, formatDayLabel } from '@/lib/dates'
 import type { AnalyticsExercise, ExerciseSession } from '@/types/models'
 
@@ -35,7 +35,7 @@ export function Toolbar({ children }: { children: ReactNode }) {
 }
 
 /** Последние выполнения упражнения: дата и подходы, нажатие — открыть тренировку. */
-export function SessionList({ sessions, units, timeZone, limit = 10 }: { sessions: ExerciseSession[]; units: Units; timeZone: string; limit?: number }) {
+export function SessionList({ sessions, units, timeZone, limit = 10, flags }: { sessions: ExerciseSession[]; units: Units; timeZone: string; limit?: number; flags?: LoadFlags }) {
   const recent = [...sessions].reverse().slice(0, limit)
   if (!recent.length) return null
   return (
@@ -51,7 +51,7 @@ export function SessionList({ sessions, units, timeZone, limit = 10 }: { session
                 <span className="wk-row__title">
                   {formatDayLabel(dayKey(s.started_at, timeZone), timeZone)} · {workoutTitle(s.title)}
                 </span>
-                <span className="wk-row__meta num">{summarizeSets(s.sets, units)}</span>
+                <span className="wk-row__meta num">{summarizeSets(s.sets, units, flags)}</span>
               </span>
               <LuChevronRight size={18} aria-hidden="true" className="wk-row__chev" />
             </Link>

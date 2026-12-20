@@ -1,39 +1,74 @@
-import { LuPlus, LuTarget } from 'react-icons/lu'
-import { navigate } from '@/app/router'
-import { Button } from '@/components/ui'
+import { LuChevronRight, LuPlus, LuTarget } from 'react-icons/lu'
+import { Link, navigate } from '@/app/router'
+import { Badge, Button, Card, ErrorState, Skeleton } from '@/components/ui'
+import { GoalProgressBar } from '@/features/goals/GoalCard'
 import { useGoals, useGoalUnits } from '@/features/goals/GoalsContext'
-import { goalTitle } from '@/features/goals/meta'
-import { LOADING_VALUE, MetricShell, RetryHint } from './weightCards'
+import { formatGoalValue, goalTitle } from '@/features/goals/meta'
 
-/** Плитка «Активные цели»: сколько целей и какая ближе всего к выполнению. */
+const SHOWN = 3
+
+/**
+ * Плитка «Активные цели» (во всю ширину): до трёх целей, ближайшие к выполнению — первыми.
+ * Прогресс берётся из GoalsProvider — там он считается для всего приложения.
+ */
 export function ActiveGoalsCard() {
   const { goals, progress, error, reload } = useGoals()
   const units = useGoalUnits()
-  const title = 'Активные цели'
-  if (!goals && error) return <MetricShell title={title} icon={LuTarget} value="—" empty hint={<RetryHint onRetry={() => void reload()} />} />
-  if (!goals) return <MetricShell title={title} icon={LuTarget} value={LOADING_VALUE} hint="Загрузка…" />
-  const active = goals.filter((g) => g.status === 'active')
-  if (!active.length) {
-    return (
-      <MetricShell
-        title={title}
-        icon={LuTarget}
-        value="0"
-        to="/goals/active"
-        hint={
-          <Button size="sm" variant="secondary" icon={<LuPlus size={16} />} onClick={() => navigate('/goal/new')} className="metric-card__action">
-            Новая цель
-          </Button>
-        }
-      />
-    )
-  }
-  // Ближайшая к выполнению — с наибольшим процентом среди ещё не достигнутых; если все достигнуты — любая из них
+  const active = goals?.filter((g) => g.status === 'active') ?? []
+
+  // Достигнутые — первыми, дальше по проценту; без процента — в конце
   const ranked = active
-    .map((g) => ({ g, pct: progress.get(g.id)?.pct ?? null, reached: !!g.reached_at || !!progress.get(g.id)?.reached }))
-    .filter((x) => x.pct !== null)
-    .sort((a, b) => Number(a.reached) - Number(b.reached) || (b.pct ?? 0) - (a.pct ?? 0))
-  const top = ranked[0]
-  const hint = top ? `${goalTitle(top.g, units)} — ${top.pct}%` : 'Прогресс появится с первыми записями'
-  return <MetricShell title={title} icon={LuTarget} to="/goals/active" value={active.length} hint={<span className="metric-card__clamp">{hint}</span>} />
+    .map((g) => {
+      const p = progress.get(g.id)
+      return { g, p, reached: !!g.reached_at || !!p?.reached }
+    })
+    .sort((a, b) => Number(b.reached) - Number(a.reached) || (b.p?.pct ?? -1) - (a.p?.pct ?? -1))
+    .slice(0, SHOWN)
+
+  return (
+    <Card title="Активные цели" icon={<LuTarget size={16} />} className="wide-card">
+      {!goals && error && <ErrorState message={error} onRetry={() => void reload()} />}
+      {!goals && !error && (
+        <div className="form-stack" aria-busy="true">
+          <Skeleton height={56} radius={12} />
+        </div>
+      )}
+      {goals && active.length === 0 && (
+        <div className="wide-card__cta">
+          <p className="wide-card__empty">Активных целей нет.</p>
+          <div className="button-row button-row--start">
+            <Button size="sm" icon={<LuPlus size={16} />} onClick={() => navigate('/goal/new')}>
+              Новая цель
+            </Button>
+          </div>
+        </div>
+      )}
+      {active.length > 0 && (
+        <>
+          <ul className="goal-mini-list">
+            {ranked.map(({ g, p, reached }) => {
+              const title = goalTitle(g, units)
+              const pct = p?.pct ?? null
+              const value =
+                pct !== null ? `${pct}%` : p ? `${formatGoalValue(g, p.current, units)} → ${formatGoalValue(g, p.target, units)}` : '…'
+              return (
+                <li key={g.id}>
+                  <Link to={`/goal/${g.id}`} className="goal-mini">
+                    <span className="goal-mini__head">
+                      <span className="goal-mini__title">{title}</span>
+                      {reached ? <Badge tone="accent">Достигнута</Badge> : <span className="goal-mini__value num">{value}</span>}
+                    </span>
+                    {pct !== null && <GoalProgressBar pct={pct} label={`${title}: ${pct}%`} />}
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+          <Link to="/goals/active" className="goal-mini-all">
+            Все цели ({active.length}) <LuChevronRight size={16} aria-hidden="true" />
+          </Link>
+        </>
+      )}
+    </Card>
+  )
 }

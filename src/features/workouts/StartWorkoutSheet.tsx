@@ -23,19 +23,12 @@ export function StartWorkoutSheet({ open, preset, onClose }: Props) {
   return <Sheet preset={preset} onClose={onClose} />
 }
 
-/** Подходы по целям шаблона (пустые цели база не сохранит — экран подставит прошлый раз). */
+/** Подходы ровно из шаблона (пустые подходы база не сохранит — экран подставит прошлый раз). */
 export function templateContent(t: WorkoutTemplate): WorkoutContentItem[] {
   return t.exercises.map((te) => ({
     exercise_id: te.exercise_id,
     note: null,
-    sets: Array.from({ length: te.target_sets }, () => ({
-      reps: te.target_reps,
-      weight_kg: te.target_weight_kg,
-      duration_sec: te.target_duration_sec,
-      distance_m: te.target_distance_m,
-      incline_pct: null,
-      is_done: false,
-    })),
+    sets: te.sets.map((s) => ({ ...s, is_done: false })),
   }))
 }
 
@@ -120,7 +113,7 @@ function Sheet({ preset, onClose }: { preset: StartPreset | null; onClose: () =>
           <p className="muted">
             Таймер запустится сразу.{' '}
             {preset.kind === 'template' || (preset.kind === 'planned' && preset.workout.template_id)
-              ? 'Подходы заполнятся по целям шаблона — их можно менять.'
+              ? 'Подходы возьмутся из шаблона — их можно менять.'
               : preset.kind === 'repeat'
                 ? 'Подходы заполнятся по прошлой тренировке — их можно менять.'
                 : 'Упражнения добавите по ходу тренировки.'}

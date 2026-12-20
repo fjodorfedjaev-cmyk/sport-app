@@ -2,21 +2,28 @@ import { supabase } from '@/lib/supabase'
 import { AppError, toAppError } from '@/lib/errors'
 import { emitDataChange } from '@/lib/dataEvents'
 import { EXERCISE_COLUMNS } from './exercises.service'
-import type { Exercise, TemplateContentItem, WorkoutDetail, WorkoutTemplate } from '@/types/models'
+import type { Exercise, SetValues, TemplateContentItem, WorkoutDetail, WorkoutTemplate } from '@/types/models'
 
-// Шаблоны тренировок. Целевые значения хранятся в кг, метрах и секундах.
+// Шаблоны тренировок. Подходы хранятся по отдельности (template_sets) в кг, метрах и секундах.
 
-const COLUMNS = `id, name, note, template_exercises(position, exercise_id, target_sets, target_reps, target_weight_kg, target_duration_sec, target_distance_m, exercise:exercises(${EXERCISE_COLUMNS}))`
+const COLUMNS = `id, name, note, template_exercises(position, exercise_id, exercise:exercises(${EXERCISE_COLUMNS}), template_sets(position, reps, weight_kg, duration_sec, distance_m, incline_pct))`
+
+type Num = number | string | null
+
+interface RawTemplateSet {
+  position: number
+  reps: number | null
+  weight_kg: Num
+  duration_sec: number | null
+  distance_m: Num
+  incline_pct: Num
+}
 
 interface RawTemplateExercise {
   position: number
   exercise_id: string
-  target_sets: number
-  target_reps: number | null
-  target_weight_kg: number | string | null
-  target_duration_sec: number | null
-  target_distance_m: number | string | null
   exercise: Exercise
+  template_sets: RawTemplateSet[] | null
 }
 
 interface RawTemplate {
@@ -26,7 +33,7 @@ interface RawTemplate {
   template_exercises: RawTemplateExercise[]
 }
 
-const n = (v: number | string | null) => (v === null ? null : Number(v))
+const n = (v: Num) => (v === null ? null : Number(v))
 
 function normalize(row: RawTemplate): WorkoutTemplate {
   return {
@@ -38,11 +45,9 @@ function normalize(row: RawTemplate): WorkoutTemplate {
       .map((te) => ({
         exercise_id: te.exercise_id,
         exercise: te.exercise,
-        target_sets: te.target_sets,
-        target_reps: te.target_reps,
-        target_weight_kg: n(te.target_weight_kg),
-        target_duration_sec: te.target_duration_sec,
-        target_distance_m: n(te.target_distance_m),
+        sets: [...(te.template_sets ?? [])]
+          .sort((a, b) => a.position - b.position)
+          .map((s): SetValues => ({ reps: s.reps, weight_kg: n(s.weight_kg), duration_sec: s.duration_sec, distance_m: n(s.distance_m), incline_pct: n(s.incline_pct) })),
       })),
   }
 }
@@ -101,19 +106,23 @@ export async function deleteTemplate(id: string): Promise<void> {
   emitDataChange('templates')
 }
 
-/** Цели шаблона по выполненной тренировке: число подходов и значения последнего подхода. */
+/**
+ * Шаблон запоминает завершённую тренировку (одна функция в базе — всё или ничего):
+ * у упражнений шаблона, сделанных в этот раз, подходы заменяются сделанными подходами.
+ * addNew — добавить в конец шаблона упражнения, которых в нём не было.
+ */
+export async function updateTemplateFromWorkout(workoutId: string, addNew: boolean): Promise<void> {
+  const { error } = await supabase.rpc('update_template_from_workout', { p_workout_id: workoutId, p_add_new: addNew })
+  if (error) throw toAppError(error)
+  emitDataChange('templates')
+}
+
+/** Шаблон из выполненной тренировки: те же упражнения и подходы. */
 export function templateItemsFromWorkout(workout: WorkoutDetail): TemplateContentItem[] {
   return workout.exercises
     .filter((we) => we.sets.length > 0)
-    .map((we) => {
-      const last = we.sets[we.sets.length - 1]
-      return {
-        exercise_id: we.exercise_id,
-        target_sets: Math.min(20, Math.max(1, we.sets.length)),
-        target_reps: last.reps,
-        target_weight_kg: last.weight_kg,
-        target_duration_sec: last.duration_sec,
-        target_distance_m: last.distance_m,
-      }
-    })
+    .map((we) => ({
+      exercise_id: we.exercise_id,
+      sets: we.sets.map(({ reps, weight_kg, duration_sec, distance_m, incline_pct }) => ({ reps, weight_kg, duration_sec, distance_m, incline_pct })),
+    }))
 }

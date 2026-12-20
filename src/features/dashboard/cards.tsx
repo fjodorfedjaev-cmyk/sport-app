@@ -45,7 +45,7 @@ export const DASHBOARD_CARDS: DashboardCardDef[] = [
   { id: 'current_weight', title: 'Текущий вес', icon: LuScale, size: 'metric', component: CurrentWeightCard },
   { id: 'weight_change', title: 'Изменение веса', icon: LuTrendingUp, size: 'metric', component: WeightChangeCard },
   { id: 'weekly_workouts', title: 'Тренировок за неделю', icon: LuDumbbell, size: 'metric', component: WeeklyWorkoutsCard },
-  { id: 'active_goals', title: 'Активные цели', icon: LuTarget, size: 'metric', component: ActiveGoalsCard },
+  { id: 'active_goals', title: 'Активные цели', icon: LuTarget, size: 'wide', component: ActiveGoalsCard },
   { id: 'next_workout', title: 'Следующая тренировка', icon: LuCalendarClock, size: 'wide', component: NextWorkoutCard },
   { id: 'recent_workouts', title: 'Последние тренировки', icon: LuHistory, size: 'wide', component: RecentWorkoutsCard },
   { id: 'recent_records', title: 'Последние рекорды', icon: LuMedal, size: 'wide', component: RecentRecordsCard },

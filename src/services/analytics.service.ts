@@ -29,7 +29,7 @@ export async function listAnalyticsExercises(): Promise<AnalyticsExercise[]> {
   const { data, error } = await supabase.rpc('analytics_exercises')
   if (error) throw toAppError(error)
   return ((data ?? []) as AnalyticsExercise[])
-    .map((e) => ({ ...e, sessions: Number(e.sessions) }))
+    .map((e) => ({ ...e, sessions: Number(e.sessions), load_per_hand: !!e.load_per_hand, reps_per_side: !!e.reps_per_side }))
     .sort((a, b) => b.last_at.localeCompare(a.last_at))
 }
 
@@ -66,5 +66,7 @@ export async function listPersonalRecords(): Promise<PersonalRecord[]> {
     weight_kg: num(r.weight_kg),
     duration_sec: num(r.duration_sec),
     distance_m: num(r.distance_m),
+    load_per_hand: !!r.load_per_hand,
+    reps_per_side: !!r.reps_per_side,
   }))
 }

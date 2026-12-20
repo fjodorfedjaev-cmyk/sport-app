@@ -13,6 +13,7 @@ import { useElapsed } from '@/features/workouts/useElapsed'
 import { WorkoutEditor } from '@/features/workouts/WorkoutEditor'
 import { errorMessage } from '@/lib/errors'
 import { getExerciseHistory } from '@/services/exercises.service'
+import { getTemplate, updateTemplateFromWorkout } from '@/services/templates.service'
 import { cancelActiveWorkout, finishWorkout, getActiveWorkout, saveWorkoutContent, updateWorkoutTitle } from '@/services/workouts.service'
 import type { WorkoutDetail } from '@/types/models'
 
@@ -147,7 +148,7 @@ function Live({ workout }: { workout: WorkoutDetail }) {
               const filled = exerciseFromHistory(ex.exercise, last, units)
               return { ...ex, hint: filled.hint, sets: filled.sets }
             }
-            return { ...ex, hint: hintFor(last, units) }
+            return { ...ex, hint: hintFor(last, units, ex.exercise) }
           }),
         )
       })
@@ -232,20 +233,21 @@ function Live({ workout }: { workout: WorkoutDetail }) {
 
   return (
     <div className="live">
-      <header className="live__head">
-        <div className="live__timer num" aria-label={`Идёт ${elapsed}`}>
+      {/* Закреплена сверху: время тренировки видно при прокрутке упражнений */}
+      <header className="live__bar">
+        <span className="live__clock num" role="timer" aria-label={`Идёт ${elapsed}`}>
           {elapsed}
-        </div>
+        </span>
+        <input
+          className="live__title"
+          value={title}
+          maxLength={TITLE_MAX}
+          placeholder="Тренировка"
+          onChange={(e) => setTitle(e.target.value)}
+          aria-label="Название тренировки"
+        />
         <SaveIndicator status={status} />
       </header>
-      <input
-        className="live__title"
-        value={title}
-        maxLength={TITLE_MAX}
-        placeholder="Тренировка"
-        onChange={(e) => setTitle(e.target.value)}
-        aria-label="Название тренировки"
-      />
       {status === 'error' && saveError && (
         <InlineAlert tone="warning">
           <span>
@@ -277,9 +279,9 @@ function Live({ workout }: { workout: WorkoutDetail }) {
           title={title}
           exercises={exercises}
           onClose={() => setFinishing(false)}
-          onDone={async () => {
+          onDone={async (templateNote) => {
             await afterClose()
-            toast.show('Тренировка сохранена')
+            toast.show(templateNote ? `Тренировка сохранена, ${templateNote}` : 'Тренировка сохранена')
             navigate(`/workout/${workout.id}`, { replace: true })
           }}
           beforeSave={() => {
@@ -329,7 +331,8 @@ interface FinishProps {
   title: string
   exercises: DraftExercise[]
   onClose: () => void
-  onDone: () => Promise<void>
+  /** templateNote — «шаблон обновлён», если шаблон запомнил тренировку */
+  onDone: (templateNote?: string) => Promise<void>
   beforeSave: () => void
   onFail: () => void
 }
@@ -342,6 +345,9 @@ function FinishModal({ workout, title, exercises, onClose, onDone, beforeSave, o
   const [error, setError] = useState<string | null>(null)
   const [minError, setMinError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const toast = useToast()
+  // Шаблон, по которому начата тренировка, и упражнения, которых в нём нет (спросить, добавить ли)
+  const [asking, setAsking] = useState<{ templateName: string; names: string[]; updatesOld: boolean } | null>(null)
   const { items, invalid } = draftToContent(exercises, units, true)
   const setCount = items.reduce((s, i) => s + i.sets.length, 0)
 
@@ -365,12 +371,66 @@ function FinishModal({ workout, title, exercises, onClose, onDone, beforeSave, o
     beforeSave()
     try {
       await finishWorkout(workout.id, { title: title.trim() || null, duration_min: m, note: note.trim() || null }, items)
-      await onDone()
     } catch (err) {
       onFail()
       setError(errorMessage(err))
       setBusy(false)
+      return
     }
+    // Тренировка сохранена. Если она начата по шаблону — шаблон запоминает сделанные подходы.
+    const template = workout.template_id ? await getTemplate(workout.template_id).catch(() => null) : null
+    if (!template) return onDone()
+    const inTemplate = new Set(template.exercises.map((te) => te.exercise_id))
+    const done = items.filter((i) => i.sets.some((s) => s.is_done))
+    const updatesOld = done.some((i) => inTemplate.has(i.exercise_id))
+    const newIds = new Set(done.filter((i) => !inTemplate.has(i.exercise_id)).map((i) => i.exercise_id))
+    if (newIds.size) {
+      const names = [...new Set(exercises.filter((ex) => newIds.has(ex.exercise.id)).map((ex) => ex.exercise.name))]
+      setAsking({ templateName: template.name, names, updatesOld })
+      setBusy(false)
+      return
+    }
+    await finishTemplate(false, updatesOld)
+  }
+
+  /** Обновить шаблон (одна функция в базе — всё или ничего) и закрыть окно. Тренировка уже сохранена. */
+  const finishTemplate = async (addNew: boolean, updatesOld: boolean) => {
+    setBusy(true)
+    if (!addNew && !updatesOld) return onDone()
+    try {
+      await updateTemplateFromWorkout(workout.id, addNew)
+      await onDone('шаблон обновлён')
+    } catch (err) {
+      toast.show(`Шаблон не обновлён: ${errorMessage(err)}`, 'error')
+      await onDone()
+    }
+  }
+
+  if (asking) {
+    return (
+      <Modal
+        open
+        onClose={busy ? () => undefined : () => void finishTemplate(false, asking.updatesOld)}
+        title="Добавить новые упражнения в шаблон?"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => void finishTemplate(false, asking.updatesOld)} disabled={busy}>
+              Нет
+            </Button>
+            <Button onClick={() => void finishTemplate(true, asking.updatesOld)} loading={busy}>
+              Добавить
+            </Button>
+          </>
+        }
+      >
+        <div className="form-stack">
+          <p>
+            Тренировка сохранена. В шаблоне «{asking.templateName}» не было: {asking.names.join(', ')}.
+          </p>
+          <p className="muted">«Добавить» — они встанут в конец шаблона со сделанными подходами. Подходы остальных упражнений шаблона обновятся в любом случае.</p>
+        </div>
+      </Modal>
+    )
   }
 
   return (
