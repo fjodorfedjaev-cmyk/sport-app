@@ -19,6 +19,7 @@ declare
   wa uuid; wb uuid; ma uuid; mb uuid;
   ex_sys uuid; ex_a uuid; ex_b uuid; tp_a uuid; tp_b uuid; tp_x uuid; te_a uuid;
   wk_a uuid; wk_b uuid; wk_x uuid; we_a uuid; st_a uuid;
+  ts_a uuid; ts_b uuid; wk_t uuid; ex_db uuid; ex_hyp uuid; ex_own uuid;
   gl_a uuid; gl_b uuid; ex_g uuid; ex_reps uuid;
   ex_run uuid; we_i uuid; st_i uuid; wk_i uuid;
   r text[] := '{}';
@@ -77,9 +78,9 @@ begin
   -- ===== Вес и замеры: данные А и проверки значений =====
   insert into public.weight_entries(user_id, weight_kg, measured_at) values (ua, 80, now() - interval '1 day') returning id into wa;
   insert into public.body_measurements(user_id, waist_cm) values (ua, 85) returning id into ma;
-  select measurement_fields = array['chest_cm','waist_cm','hips_cm','shoulders_cm','neck_cm','biceps_cm','thigh_cm','calf_cm','body_fat_pct']::text[]
+  select measurement_fields = array['chest_cm','waist_cm','hips_cm','shoulders_cm','neck_cm','biceps_cm','forearm_cm','thigh_cm','calf_cm','body_fat_pct']::text[]
     into ok from public.user_settings where user_id = ub;
-  r := r || (case when ok then 'OK' else 'FAIL' end || '|default measurement_fields = all 9|' || coalesce(ok::text, 'null'));
+  r := r || (case when ok then 'OK' else 'FAIL' end || '|default measurement_fields = all 10|' || coalesce(ok::text, 'null'));
   begin
     insert into public.weight_entries(user_id, weight_kg, measured_at) values (ua, 80, now() + interval '2 hours');
     r := r || 'FAIL|weight in the future is rejected|inserted'::text;
@@ -127,7 +128,8 @@ begin
   r := r || (case when n = 3 then 'OK' else 'FAIL' end || '|system tracking: pull-ups=reps, plank=duration, run=cardio|' || n);
   insert into public.exercises(user_id, name, kind, tracking, muscle_group) values (ua, '  Моё упражнение А  ', 'strength', 'weight_reps', 'chest') returning id into ex_a;
   insert into public.workout_templates(user_id, name) values (ua, 'Шаблон А') returning id into tp_a;
-  insert into public.template_exercises(user_id, template_id, exercise_id, target_sets, target_reps) values (ua, tp_a, ex_a, 3, 8) returning id into te_a;
+  insert into public.template_exercises(user_id, template_id, exercise_id) values (ua, tp_a, ex_a) returning id into te_a;
+  insert into public.template_sets(user_id, template_exercise_id, position, reps, weight_kg) values (ua, te_a, 0, 8, 60) returning id into ts_a;
   insert into public.workouts(user_id, status, started_at, duration_min, template_id) values (ua, 'completed', now() - interval '2 hours', 60, tp_a) returning id into wk_a;
   insert into public.workout_exercises(user_id, workout_id, exercise_id) values (ua, wk_a, ex_a) returning id into we_a;
   insert into public.workout_sets(user_id, workout_exercise_id, reps, weight_kg) values (ua, we_a, 8, 60) returning id into st_a;
@@ -264,6 +266,68 @@ begin
   exception when others then
     r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|incline flag on strength exercise is rejected|' || sqlerrm);
   end;
+
+  -- ===== Гантели, гиперэкстензия, предплечье, подходы шаблона: данные А и проверки значений =====
+  select count(*) filter (where load_per_hand), count(*) filter (where reps_per_side) into n, m from public.exercises where user_id is null;
+  r := r || (case when n = 10 and m = 2 then 'OK' else 'FAIL' end || '|system dumbbell flags: 10 per hand, 2 per side|' || n || '/' || m);
+  select tracking::text into t from public.exercises where user_id is null and name = 'Гиперэкстензия';
+  r := r || (case when t = 'weight_reps' then 'OK' else 'FAIL' end || '|hyperextension tracks weight and reps|' || coalesce(t, 'null'));
+  begin
+    insert into public.exercises(user_id, name, kind, tracking, muscle_group, load_per_hand) values (ua, 'Скручивания с гантелей', 'strength', 'reps', 'core', true);
+    r := r || 'FAIL|per-hand flag only for weight and reps|accepted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|per-hand flag only for weight and reps|' || sqlerrm);
+  end;
+  begin
+    insert into public.exercises(user_id, name, kind, tracking, muscle_group, reps_per_side) values (ua, 'Планка боковая', 'strength', 'duration', 'core', true);
+    r := r || 'FAIL|per-side flag not for duration|accepted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|per-side flag not for duration|' || sqlerrm);
+  end;
+  begin
+    insert into public.body_measurements(user_id, forearm_cm) values (ua, 14.9);
+    r := r || 'FAIL|forearm below 15 cm is rejected|accepted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|forearm below 15 cm is rejected|' || sqlerrm);
+  end;
+  begin
+    insert into public.body_measurements(user_id, forearm_cm) values (ua, 60.1);
+    r := r || 'FAIL|forearm above 60 cm is rejected|accepted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|forearm above 60 cm is rejected|' || sqlerrm);
+  end;
+  insert into public.body_measurements(user_id, forearm_cm) values (ua, 30.5);
+  get diagnostics n = row_count;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|forearm 30.5 cm is accepted|rows=' || n);
+  select count(*) into n from public.user_settings where user_id = ua and 'forearm_cm' = any (measurement_fields) and cardinality(measurement_fields) = 10;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|new user has forearm among 10 measurement fields|' || 'rows=' || n);
+  begin
+    update public.template_sets set reps = 0 where id = ts_a;
+    r := r || 'FAIL|template set reps 0 is rejected|accepted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|template set reps 0 is rejected|' || sqlerrm);
+  end;
+  begin
+    update public.template_sets set weight_kg = 1000.01 where id = ts_a;
+    r := r || 'FAIL|template set weight above 1000 is rejected|accepted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|template set weight above 1000 is rejected|' || sqlerrm);
+  end;
+  begin
+    update public.template_sets set incline_pct = 2 where id = ts_a;
+    r := r || 'FAIL|template set incline only for cardio|accepted'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'INCLINE_ONLY_CARDIO' then 'OK' else 'FAIL' end || '|template set incline only for cardio|' || sqlerrm);
+  end;
+  begin
+    insert into public.template_sets(user_id, template_exercise_id, reps) values (ub, te_a, 5);
+    r := r || 'FAIL|template set user must match template exercise|accepted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23503' then 'OK' else 'FAIL' end || '|template set user must match template exercise|' || sqlerrm);
+  end;
+  insert into public.template_sets(user_id, template_exercise_id) values (ua, te_a);
+  get diagnostics n = row_count;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|empty template set is allowed (planned set)|rows=' || n);
 
   -- ===== Цели: данные А и проверки значений =====
   insert into public.goals(user_id, type, title, target_value) values (ua, 'body_weight', '  Вес 75 кг  ', 75) returning id into gl_a;
@@ -533,7 +597,7 @@ begin
   update public.workout_templates set name = 'взлом' where id = tp_a;
   get diagnostics n = row_count;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot update A template|rows=' || n);
-  update public.template_exercises set target_sets = 9 where id = te_a;
+  update public.template_exercises set position = 9 where id = te_a;
   get diagnostics n = row_count;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot update A template_exercise|rows=' || n);
 
@@ -639,9 +703,11 @@ begin
     r := r || (case when sqlerrm = 'EXERCISE_NOT_AVAILABLE' then 'OK' else 'FAIL' end || '|B cannot use A exercise in own template|' || sqlerrm);
   end;
   insert into public.workout_templates(name) values ('Шаблон Б') returning id into tp_b;
-  perform public.save_template_content(tp_b, jsonb_build_array(jsonb_build_object('exercise_id', ex_sys, 'target_sets', 4, 'target_reps', 10)));
-  select count(*) into n from public.template_exercises where template_id = tp_b and user_id = ub and target_sets = 4;
-  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|B saves own template content|rows=' || n);
+  perform public.save_template_content(tp_b, jsonb_build_array(jsonb_build_object('exercise_id', ex_sys, 'sets', jsonb_build_array(
+    jsonb_build_object('reps', 10, 'weight_kg', 50), jsonb_build_object('reps', 10, 'weight_kg', 50), jsonb_build_object('weight_kg', 50), '{}'::jsonb))));
+  select count(*) into n from public.template_sets ts join public.template_exercises te on te.id = ts.template_exercise_id
+    where te.template_id = tp_b and ts.user_id = ub;
+  r := r || (case when n = 4 then 'OK' else 'FAIL' end || '|B saves own template content with sets|sets=' || n);
   perform public.save_workout_content(wk_b, jsonb_build_array(
     jsonb_build_object('exercise_id', ex_sys, 'sets', jsonb_build_array(
       jsonb_build_object('reps', 8, 'weight_kg', 60, 'is_done', true),
@@ -824,6 +890,105 @@ begin
   r := r || (case when n = 7 and m = 0 then 'OK' else 'FAIL' end || '|B personal_records only from own workouts|rows=' || n || ' foreign=' || m);
   select trim_scale(x.value)::text into t from public.personal_records() x where x.exercise_id = ex_b and x.record = 'best_pace';
   r := r || (case when t = '360' then 'OK' else 'FAIL' end || '|B best pace = 6:00 per km|' || coalesce(t, 'null'));
+
+  -- Б и подходы шаблонов, гантели, гиперэкстензия
+  select count(*) into n from public.template_sets where id = ts_a or user_id = ua;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot read A template sets|' || 'rows=' || n);
+  update public.template_sets set reps = 99 where id = ts_a;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot update A template set|rows=' || n);
+  delete from public.template_sets where id = ts_a;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot delete A template set|rows=' || n);
+  begin
+    insert into public.template_sets(user_id, template_exercise_id, reps) values (ua, te_a, 5);
+    r := r || 'FAIL|B cannot insert template set with A user_id|accepted'::text;
+  exception when others then
+    r := r || (case when true then 'OK' else 'FAIL' end || '|B cannot insert template set with A user_id|' || sqlerrm);
+  end;
+  begin
+    insert into public.template_sets(template_exercise_id, reps) values (te_a, 5);
+    r := r || 'FAIL|B cannot add set to A template exercise|accepted'::text;
+  exception when others then
+    r := r || (case when true then 'OK' else 'FAIL' end || '|B cannot add set to A template exercise|' || sqlerrm);
+  end;
+  begin
+    perform public.save_template_content(tp_a, jsonb_build_array(jsonb_build_object('exercise_id', ex_sys, 'sets', '[]'::jsonb)));
+    r := r || 'FAIL|B cannot save content of A template|accepted'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'NOT_FOUND' then 'OK' else 'FAIL' end || '|B cannot save content of A template|' || sqlerrm);
+  end;
+  begin
+    perform public.save_template_content(tp_b, jsonb_build_array(jsonb_build_object('exercise_id', ex_a, 'sets', '[]'::jsonb)));
+    r := r || 'FAIL|B cannot put A exercise into own template|accepted'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'EXERCISE_NOT_AVAILABLE' then 'OK' else 'FAIL' end || '|B cannot put A exercise into own template|' || sqlerrm);
+  end;
+  begin
+    perform public.update_template_from_workout(wk_a, true);
+    r := r || 'FAIL|B cannot update template from A workout|accepted'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'NOT_FOUND' then 'OK' else 'FAIL' end || '|B cannot update template from A workout|' || sqlerrm);
+  end;
+  begin
+    update public.template_sets set user_id = ua where user_id = ub;
+    r := r || 'FAIL|B cannot change user_id of own template set|accepted'::text;
+  exception when others then
+    r := r || (case when true then 'OK' else 'FAIL' end || '|B cannot change user_id of own template set|' || sqlerrm);
+  end;
+  select id into ex_db from public.exercises where user_id is null and name = 'Жим гантелей сидя';
+  select id into ex_hyp from public.exercises where user_id is null and name = 'Гиперэкстензия';
+  update public.exercises set load_per_hand = false where id = ex_db;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot change load_per_hand of system exercise|rows=' || n);
+  update public.exercises set reps_per_side = true where user_id is null;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot change reps_per_side of system exercises|rows=' || n);
+  insert into public.exercises(name, kind, tracking, muscle_group) values ('Гантели Б', 'strength', 'weight_reps', 'arms') returning id into ex_own;
+  update public.exercises set load_per_hand = true, reps_per_side = true where id = ex_own;
+  get diagnostics n = row_count;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|B can set dumbbell flags on own exercise|rows=' || n);
+  insert into public.workouts(status, started_at, template_id) values ('in_progress', now() - interval '1 hour', tp_b) returning id into wk_t;
+  perform public.save_workout_content(wk_t, jsonb_build_array(
+    jsonb_build_object('exercise_id', ex_sys, 'sets', jsonb_build_array(
+      jsonb_build_object('reps', 12, 'weight_kg', 70, 'is_done', true), jsonb_build_object('reps', 6, 'weight_kg', 75, 'is_done', true),
+      jsonb_build_object('reps', 5, 'weight_kg', 80))),
+    jsonb_build_object('exercise_id', ex_db, 'sets', jsonb_build_array(jsonb_build_object('reps', 10, 'weight_kg', 20, 'is_done', true))),
+    jsonb_build_object('exercise_id', ex_hyp, 'sets', jsonb_build_array(jsonb_build_object('reps', 15, 'is_done', true)))));
+  begin
+    perform public.update_template_from_workout(wk_t, true);
+    r := r || 'FAIL|template not updated from unfinished workout|accepted'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'NOT_FOUND' then 'OK' else 'FAIL' end || '|template not updated from unfinished workout|' || sqlerrm);
+  end;
+  update public.workouts set status = 'completed', duration_min = 60, finished_at = now() where id = wk_t;
+  perform public.update_template_from_workout(wk_t, false);
+  select string_agg(concat_ws('x', ts.reps, trim_scale(ts.weight_kg)), ',' order by ts.position) into t
+    from public.template_sets ts join public.template_exercises te on te.id = ts.template_exercise_id where te.template_id = tp_b;
+  select count(*) into n from public.template_exercises where template_id = tp_b;
+  r := r || (case when t = '12x70,6x75' and n = 1 then 'OK' else 'FAIL' end || '|template takes done sets, new exercises not added|' || coalesce(t, 'null') || ' exercises=' || n || '|' || '');
+  perform public.update_template_from_workout(wk_t, true);
+  select string_agg(e.name || ':' || (select count(*) from public.template_sets ts where ts.template_exercise_id = te.id), ',' order by te.position) into t
+    from public.template_exercises te join public.exercises e on e.id = te.exercise_id where te.template_id = tp_b;
+  r := r || (case when t = 'Жим штанги лёжа:2,Жим гантелей сидя:1,Гиперэкстензия:1' then 'OK' else 'FAIL' end || '|new exercises appended to template on request|' || coalesce(t, 'null'));
+  select concat_ws(',', trim_scale(x.best_weight), trim_scale(x.tonnage)) into t from public.exercise_sessions(ex_db, null) x;
+  r := r || (case when t = '20,400' then 'OK' else 'FAIL' end || '|dumbbell tonnage x2, best weight per hand|' || coalesce(t, 'null'));
+  select concat_ws(',', trim_scale(a.tonnage_kg)) into t from public.analytics_summary(now() - interval '7 days', now() + interval '1 day') a;
+  r := r || (case when t = '2570' then 'OK' else 'FAIL' end || '|analytics_summary tonnage with dumbbells x2|' || coalesce(t, 'null'));
+  select string_agg(x.record || '=' || trim_scale(x.value), ',' order by x.record) into t from public.personal_records() x where x.exercise_id = ex_hyp;
+  r := r || (case when t = 'max_reps=15' then 'OK' else 'FAIL' end || '|hyperextension without weight: only reps record|' || coalesce(t, 'null'));
+  select count(*) into n from public.personal_records() x where x.exercise_id = ex_db and x.record = 'best_weight' and x.value = 20 and x.load_per_hand;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|dumbbell record is weight of one dumbbell|' || 'rows=' || n);
+  insert into public.body_measurements(forearm_cm) values (29);
+  get diagnostics n = row_count;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|B can add own forearm measurement|rows=' || n);
+  select count(*) into n from public.body_measurements where forearm_cm is not null;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|B sees only own forearm measurement|' || 'rows=' || n);
+  insert into public.goals(type, measurement_field, target_value) values ('measurement', 'forearm_cm', 32);
+  get diagnostics n = row_count;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|B can set forearm goal|rows=' || n);
+  select trim_scale(g.value)::text into t from public.goal_values(jsonb_build_array(jsonb_build_object('key', 'f', 'type', 'measurement', 'measurement_field', 'forearm_cm'))) g;
+  r := r || (case when t = '29' then 'OK' else 'FAIL' end || '|goal_values reads own forearm|' || coalesce(t, 'null'));
   execute 'reset role';
 
   -- ===== Админ А =====
@@ -848,6 +1013,16 @@ begin
   update public.exercises set supports_incline = false where user_id is null;
   get diagnostics n = row_count;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot change supports_incline of system exercise|rows=' || n);
+  select count(*) into n from public.template_sets where user_id = ub;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot read B template sets|rows=' || n);
+  update public.template_sets set reps = 1 where user_id = ub;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot change B template sets|rows=' || n);
+  update public.exercises set load_per_hand = false where user_id is null;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot change dumbbell flags of system exercises|rows=' || n);
+  select count(*) into n from public.body_measurements where user_id = ub;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot read B forearm|rows=' || n);
   select count(*) into n from public.body_measurements where user_id = ub;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|admin cannot read B measurements|rows=' || n);
   j := public.create_invitation(null, 'test', 7);
@@ -901,6 +1076,11 @@ begin
   select count(*) into n from public.exercises where user_id is null and supports_incline;
   r := r || (case when n = 3 then 'OK' else 'FAIL' end || '|system incline flags unchanged|count=' || n);
 
+  select count(*) into n from public.template_sets where user_id = ua and id = ts_a and reps = 8 and weight_kg = 60;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|A template set unchanged after B attempts|' || 'rows=' || n);
+  select count(*) filter (where load_per_hand), count(*) filter (where reps_per_side) into n, m from public.exercises where user_id is null;
+  r := r || (case when n = 10 and m = 2 then 'OK' else 'FAIL' end || '|system dumbbell flags unchanged|' || n || '/' || m);
+
   -- ===== Б после блокировки =====
   perform set_config('request.jwt.claims', json_build_object('sub', ub, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
@@ -917,6 +1097,17 @@ begin
   update public.workout_sets set incline_pct = 1 where user_id = ub;
   get diagnostics n = row_count;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B cannot change incline|rows=' || n);
+  select count(*) into n from public.template_sets;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B cannot read own template sets|rows=' || n);
+  delete from public.template_sets where user_id = ub;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B cannot delete own template sets|rows=' || n);
+  begin
+    perform public.update_template_from_workout(wk_t, true);
+    r := r || 'FAIL|blocked B cannot update template from workout|accepted'::text;
+  exception when others then
+    r := r || (case when sqlerrm = 'NOT_FOUND' then 'OK' else 'FAIL' end || '|blocked B cannot update template from workout|' || sqlerrm);
+  end;
   select count(*) into n from public.exercise_favorites;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B sees no favorites|rows=' || n);
   begin
@@ -971,6 +1162,14 @@ begin
     perform count(*) from public.exercise_favorites;
     r := r || 'FAIL|anon cannot read favorites|read ok'::text;
   exception when others then r := r || ('OK|anon cannot read favorites|' || sqlerrm); end;
+  begin
+    perform count(*) from public.template_sets;
+    r := r || 'FAIL|anon cannot read template sets|read ok'::text;
+  exception when others then r := r || ('OK|anon cannot read template sets|' || sqlerrm); end;
+  begin
+    perform public.update_template_from_workout(gen_random_uuid(), true);
+    r := r || 'FAIL|anon cannot call update_template_from_workout|called'::text;
+  exception when others then r := r || ('OK|anon cannot call update_template_from_workout|' || sqlerrm); end;
   begin
     perform count(*) from public.weight_entries;
     r := r || 'FAIL|anon cannot read weights|read ok'::text;
@@ -1055,6 +1254,8 @@ begin
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|cascade delete cleans goals|left=' || n);
   select count(*) into n from public.exercise_favorites where user_id in (ua, ub);
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|cascade delete cleans favorites|left=' || n);
+  select count(*) into n from public.template_sets where user_id in (ua, ub);
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|cascade delete cleans template sets|left=' || n);
   select count(*) into n from public.exercises where user_id is null;
   r := r || (case when n >= 40 then 'OK' else 'FAIL' end || '|system exercises survive user deletion|count=' || n);
   insert into t_results(check_name, ok, detail)
