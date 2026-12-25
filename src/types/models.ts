@@ -46,6 +46,8 @@ export interface UserSettings {
   rest_vibrate: boolean
   /** Не гасить экран во время тренировки */
   keep_awake: boolean
+  /** Еженедельный ИИ-разбор (данные уходят в Anthropic) */
+  ai_review_enabled: boolean
 }
 
 export type SettingsUpdate = Partial<Omit<UserSettings, 'user_id'>>
@@ -351,4 +353,62 @@ export interface PersonalRecord {
   achieved_at: string
   load_per_hand: boolean
   reps_per_side: boolean
+}
+
+/* ---------- Еженедельный ИИ-разбор (пишет только серверная функция) ---------- */
+
+export type WeeklyReviewStatus = 'pending' | 'ok' | 'error' | 'empty'
+
+export interface ReviewPlanItem {
+  exercise: string
+  last_week: string
+  trend_month: string
+  next_week: string
+  reason: string
+}
+
+export interface WeeklyReviewContent {
+  summary: string
+  trends: { week_vs_prev: string[]; month_vs_prev: string[] }
+  strength?: ReviewPlanItem[]
+  volume?: { muscle_group: string; sets_last_week: number; sets_avg_month: number; recommendation: string }[]
+  frequency?: string
+  cardio?: ReviewPlanItem[]
+  goals?: { goal: string; progress_week: string; progress_month: string; comment: string }[]
+  deload?: string | null
+  body?: string | null
+  nutrition?: string[]
+  warnings?: string[]
+  next_week_plan?: string[]
+}
+
+/** Показатели одной недели или периода из stats (метрика: кг, метры, секунды). */
+export interface ReviewMetrics {
+  workouts: number
+  minutes: number
+  tonnage_kg: number
+  sets: number
+  sets_by_muscle: Record<string, number>
+  cardio_distance_m: number
+  cardio_duration_sec: number
+  cardio_pace_sec_per_km: number | null
+  cardio_incline_avg_pct: number | null
+}
+
+export interface ReviewCompare {
+  cur: ReviewMetrics
+  prev: ReviewMetrics
+  change_pct: Partial<Record<keyof ReviewMetrics, number | null>>
+}
+
+export interface WeeklyReview {
+  id: string
+  week_start: string
+  status: WeeklyReviewStatus
+  content: WeeklyReviewContent | null
+  stats: { week_vs_prev?: ReviewCompare; month_vs_prev?: ReviewCompare; week_end?: string } | null
+  error_text: string | null
+  attempts: number
+  created_at: string
+  updated_at: string
 }

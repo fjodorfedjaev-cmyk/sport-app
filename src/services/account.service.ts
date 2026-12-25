@@ -7,7 +7,7 @@ import type { AccountAccess, Profile, UserSettings, ProfileUpdate, SettingsUpdat
 // что запросы вернут только строки текущего пользователя.
 
 const PROFILE_COLUMNS = 'id, display_name, avatar_path, birth_date, height_cm, sex, timezone, created_at'
-const SETTINGS_COLUMNS = 'user_id, weight_unit, length_unit, distance_unit, time_format, week_starts_on, dashboard_cards, measurement_fields, rest_seconds, rest_auto_start, rest_vibrate, keep_awake'
+const SETTINGS_COLUMNS = 'user_id, weight_unit, length_unit, distance_unit, time_format, week_starts_on, dashboard_cards, measurement_fields, rest_seconds, rest_auto_start, rest_vibrate, keep_awake, ai_review_enabled'
 
 export async function fetchAccess(userId: string): Promise<AccountAccess | null> {
   const { data, error } = await supabase.from('user_roles').select('role, is_blocked').eq('user_id', userId).maybeSingle()

@@ -1,9 +1,9 @@
 import type { ComponentType } from 'react'
 import type { IconType } from 'react-icons'
-import { LuCalendarClock, LuDumbbell, LuFileText, LuHistory, LuMedal, LuScale, LuTarget, LuTrendingUp } from 'react-icons/lu'
-import { Card, SoonBadge } from '@/components/ui'
+import { LuCalendarClock, LuDumbbell, LuHistory, LuMedal, LuScale, LuSparkles, LuTarget, LuTrendingUp } from 'react-icons/lu'
 import { ActiveGoalsCard } from './goalCards'
 import { RecentRecordsCard } from './recordCards'
+import { WeeklyReviewCard } from './reviewCard'
 import { CurrentWeightCard, WeightChangeCard } from './weightCards'
 import { NextWorkoutCard, RecentWorkoutsCard, WeeklyWorkoutsCard } from './workoutCards'
 
@@ -22,25 +22,6 @@ export interface DashboardCardDef {
   component: ComponentType
 }
 
-/* ---------- Плитки-показатели ---------- */
-
-/* ---------- Широкие карточки ---------- */
-
-function WideEmpty({ title, icon: Icon, text }: { title: string; icon: IconType; text: string }) {
-  return (
-    <Card
-      title={title}
-      icon={<Icon size={16} />}
-      action={<SoonBadge />}
-      className="wide-card"
-    >
-      <p className="wide-card__empty">{text}</p>
-    </Card>
-  )
-}
-
-const WeeklyReportCard = () => <WideEmpty title="Еженедельный отчёт" icon={LuFileText} text="Отчёт сформируется после первой недели с данными." />
-
 export const DASHBOARD_CARDS: DashboardCardDef[] = [
   { id: 'current_weight', title: 'Текущий вес', icon: LuScale, size: 'metric', component: CurrentWeightCard },
   { id: 'weight_change', title: 'Изменение веса', icon: LuTrendingUp, size: 'metric', component: WeightChangeCard },
@@ -49,5 +30,6 @@ export const DASHBOARD_CARDS: DashboardCardDef[] = [
   { id: 'next_workout', title: 'Следующая тренировка', icon: LuCalendarClock, size: 'wide', component: NextWorkoutCard },
   { id: 'recent_workouts', title: 'Последние тренировки', icon: LuHistory, size: 'wide', component: RecentWorkoutsCard },
   { id: 'recent_records', title: 'Последние рекорды', icon: LuMedal, size: 'wide', component: RecentRecordsCard },
-  { id: 'weekly_report', title: 'Еженедельный отчёт', icon: LuFileText, size: 'wide', component: WeeklyReportCard },
+  // id прежний (weekly_report), чтобы сохранились порядок и видимость карточки у пользователей
+  { id: 'weekly_report', title: 'Разбор недели', icon: LuSparkles, size: 'wide', component: WeeklyReviewCard },
 ]

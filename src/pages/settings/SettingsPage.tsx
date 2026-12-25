@@ -26,7 +26,7 @@ interface SettingsSection {
 const SECTIONS: SettingsSection[] = [
   { id: 'profile', title: 'Профиль', subtitle: 'Имя, фото, рост, часовой пояс', icon: LuUser, to: '/profile' },
   { id: 'units', title: 'Единицы измерения', subtitle: 'Вес, длина, расстояние, время', icon: LuRuler, component: UnitsSection },
-  { id: 'workout', title: 'Тренировка', subtitle: 'Время отдыха, вибрация, экран', icon: LuDumbbell, component: WorkoutSection },
+  { id: 'workout', title: 'Тренировка', subtitle: 'Время отдыха, вибрация, экран, ИИ-разбор', icon: LuDumbbell, component: WorkoutSection },
   { id: 'measurements', title: 'Замеры тела', subtitle: 'Какие замеры показывать в форме', icon: LuScanLine, component: MeasurementsSection },
   { id: 'dashboard', title: 'Главная страница', subtitle: 'Какие карточки показывать и в каком порядке', icon: LuLayoutGrid, component: DashboardSection },
   { id: 'account', title: 'Аккаунт', subtitle: 'Почта, выход из аккаунта', icon: LuUserCog, component: AccountSection },

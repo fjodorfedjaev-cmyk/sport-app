@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { useAccount } from '@/app/providers/AuthProvider'
 import { Card, Switch, useToast } from '@/components/ui'
 import { RestTimeForm } from '@/features/workouts/RestTimeForm'
+import { AiReviewSetting } from './AiReviewSetting'
 import { errorMessage } from '@/lib/errors'
 import { canVibrate } from '@/lib/vibrate'
 import type { SettingsUpdate, UserSettings } from '@/types/models'
 
-type FlagKey = { [K in keyof UserSettings]: UserSettings[K] extends boolean ? K : never }[keyof UserSettings]
+type FlagKey = Exclude<{ [K in keyof UserSettings]: UserSettings[K] extends boolean ? K : never }[keyof UserSettings], 'ai_review_enabled'>
 
 /** Таймер отдыха и экран во время тренировки. */
 export function WorkoutSection() {
@@ -52,6 +53,7 @@ export function WorkoutSection() {
         ))}
       </ul>
       <p className="muted">Вибрация сработает, пока приложение открыто на экране. Если заблокировать телефон, её может не быть, но время отдыха останется правильным.</p>
+      <AiReviewSetting />
     </div>
   )
 }
