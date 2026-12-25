@@ -353,6 +353,10 @@ export interface PersonalRecord {
   achieved_at: string
   load_per_hand: boolean
   reps_per_side: boolean
+  /** Категория рекорда: общая группа (record_group) или само упражнение */
+  group_key: string
+  /** Название категории («Бег») или упражнения */
+  group_name: string
 }
 
 /* ---------- Еженедельный ИИ-разбор (пишет только серверная функция) ---------- */

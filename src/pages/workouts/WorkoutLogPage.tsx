@@ -10,6 +10,7 @@ import { WorkoutEditor } from '@/features/workouts/WorkoutEditor'
 import { useAsync } from '@/hooks/useAsync'
 import { toLocalInput } from '@/lib/dates'
 import { errorMessage } from '@/lib/errors'
+import { updateTemplatesFromWorkout } from '@/services/templates.service'
 import { getWorkout, logPastWorkout, updateCompletedWorkout } from '@/services/workouts.service'
 import type { WorkoutDetail } from '@/types/models'
 
@@ -70,7 +71,10 @@ function LogForm({ workout }: { workout: WorkoutDetail | null }) {
         navigate(`/workout/${workout.id}`, { replace: true })
       } else {
         const id = await logPastWorkout(input, content)
-        toast.show('Тренировка записана')
+        // Шаблоны меняются, только если эта тренировка — самая свежая по упражнению (проверяет база).
+        // Правка уже завершённой тренировки шаблоны не трогает.
+        const names = await updateTemplatesFromWorkout(id, false).catch(() => [] as string[])
+        toast.show(names.length ? `Тренировка записана. Шаблоны обновлены: ${names.map((n) => `«${n}»`).join(', ')}` : 'Тренировка записана')
         navigate(`/workout/${id}`, { replace: true })
       }
     } catch (err) {

@@ -38,21 +38,29 @@ interface RawWorkout extends Workout {
 
 const n = (v: number | string | null) => (v === null ? null : Number(v))
 
+/**
+ * В завершённой тренировке учитываются только отмеченные подходы: неотмеченные (старые данные)
+ * не показываются, упражнение без отмеченных подходов скрывается. У идущей — все подходы.
+ */
 function toDetail(row: RawWorkout): WorkoutDetail {
   const { workout_exercises, ...base } = row
-  return {
-    ...base,
-    exercises: [...(workout_exercises ?? [])]
-      .sort((a, b) => a.position - b.position)
-      .map((we) => ({
-        exercise_id: we.exercise_id,
-        exercise: we.exercise,
-        note: we.note,
-        sets: [...(we.workout_sets ?? [])]
-          .sort((a, b) => a.position - b.position)
-          .map((s) => ({ reps: s.reps, weight_kg: n(s.weight_kg), duration_sec: s.duration_sec, distance_m: n(s.distance_m), incline_pct: n(s.incline_pct), is_done: s.is_done })),
-      })),
-  }
+  const onlyDone = base.status === 'completed'
+  const exercises = [...(workout_exercises ?? [])]
+    .sort((a, b) => a.position - b.position)
+    .map((we) => ({
+      exercise_id: we.exercise_id,
+      exercise: we.exercise,
+      note: we.note,
+      sets: [...(we.workout_sets ?? [])]
+        .filter((s) => !onlyDone || s.is_done)
+        .sort((a, b) => a.position - b.position)
+        .map((s) => ({ reps: s.reps, weight_kg: n(s.weight_kg), duration_sec: s.duration_sec, distance_m: n(s.distance_m), incline_pct: n(s.incline_pct), is_done: s.is_done })),
+      hadSets: (we.workout_sets ?? []).length > 0,
+    }))
+    // Упражнение, у которого были только неотмеченные подходы, в записи не показываем
+    .filter((we) => !onlyDone || we.sets.length > 0 || !we.hadSets)
+    .map(({ hadSets: _hadSets, ...we }) => we)
+  return { ...base, exercises }
 }
 
 export function summarize(w: WorkoutDetail): WorkoutSummary {

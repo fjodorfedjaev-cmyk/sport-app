@@ -12,8 +12,9 @@ import { useWorkoutPrefs } from '@/features/workouts/useUnits'
 import { useElapsed } from '@/features/workouts/useElapsed'
 import { WorkoutEditor } from '@/features/workouts/WorkoutEditor'
 import { errorMessage } from '@/lib/errors'
+import { plural } from '@/lib/format'
 import { getExerciseHistory } from '@/services/exercises.service'
-import { getTemplate, updateTemplateFromWorkout } from '@/services/templates.service'
+import { getTemplate, updateTemplatesFromWorkout } from '@/services/templates.service'
 import { cancelActiveWorkout, finishWorkout, getActiveWorkout, saveWorkoutContent, updateWorkoutTitle } from '@/services/workouts.service'
 import type { WorkoutDetail } from '@/types/models'
 
@@ -281,7 +282,7 @@ function Live({ workout }: { workout: WorkoutDetail }) {
           onClose={() => setFinishing(false)}
           onDone={async (templateNote) => {
             await afterClose()
-            toast.show(templateNote ? `Тренировка сохранена, ${templateNote}` : 'Тренировка сохранена')
+            toast.show(templateNote ? `Тренировка сохранена. ${templateNote}` : 'Тренировка сохранена')
             navigate(`/workout/${workout.id}`, { replace: true })
           }}
           beforeSave={() => {
@@ -347,9 +348,14 @@ function FinishModal({ workout, title, exercises, onClose, onDone, beforeSave, o
   const [busy, setBusy] = useState(false)
   const toast = useToast()
   // Шаблон, по которому начата тренировка, и упражнения, которых в нём нет (спросить, добавить ли)
-  const [asking, setAsking] = useState<{ templateName: string; names: string[]; updatesOld: boolean } | null>(null)
-  const { items, invalid } = draftToContent(exercises, units, true)
+  const [asking, setAsking] = useState<{ templateName: string; names: string[] } | null>(null)
+  const { items: filled, invalid } = draftToContent(exercises, units, true)
+  // В запись попадают только отмеченные подходы; упражнение без отмеченных подходов не сохраняется
+  const items = filled.map((i) => ({ ...i, sets: i.sets.filter((s) => s.is_done) })).filter((i) => i.sets.length > 0)
   const setCount = items.reduce((s, i) => s + i.sets.length, 0)
+  const unchecked = filled.reduce((s, i) => s + i.sets.filter((x) => !x.is_done).length, 0)
+  // Защита от забытой галочки: сначала спросить про неотмеченные подходы
+  const [confirmed, setConfirmed] = useState(unchecked === 0)
 
   const submit = async () => {
     const m = Number(minutes.replace(',', '.'))
@@ -360,6 +366,10 @@ function FinishModal({ workout, title, exercises, onClose, onDone, beforeSave, o
     setMinError(null)
     if (invalid > 0) {
       setError('Есть поля с ошибками (подсвечены красным). Исправьте или очистите их.')
+      return
+    }
+    if (!items.length) {
+      setError('Нет отмеченных подходов. Отметьте сделанные подходы галочкой или отмените тренировку.')
       return
     }
     if (note.trim().length > NOTE_MAX) {
@@ -377,31 +387,30 @@ function FinishModal({ workout, title, exercises, onClose, onDone, beforeSave, o
       setBusy(false)
       return
     }
-    // Тренировка сохранена. Если она начата по шаблону — шаблон запоминает сделанные подходы.
+    // Тренировка сохранена. Новые подходы переносятся во все шаблоны с этими упражнениями.
+    // Если тренировка начата по шаблону и в ней есть новые упражнения — спросить, добавить ли их.
     const template = workout.template_id ? await getTemplate(workout.template_id).catch(() => null) : null
-    if (!template) return onDone()
-    const inTemplate = new Set(template.exercises.map((te) => te.exercise_id))
-    const done = items.filter((i) => i.sets.some((s) => s.is_done))
-    const updatesOld = done.some((i) => inTemplate.has(i.exercise_id))
-    const newIds = new Set(done.filter((i) => !inTemplate.has(i.exercise_id)).map((i) => i.exercise_id))
-    if (newIds.size) {
-      const names = [...new Set(exercises.filter((ex) => newIds.has(ex.exercise.id)).map((ex) => ex.exercise.name))]
-      setAsking({ templateName: template.name, names, updatesOld })
-      setBusy(false)
-      return
+    if (template) {
+      const inTemplate = new Set(template.exercises.map((te) => te.exercise_id))
+      const newIds = new Set(items.filter((i) => !inTemplate.has(i.exercise_id)).map((i) => i.exercise_id))
+      if (newIds.size) {
+        const names = [...new Set(exercises.filter((ex) => newIds.has(ex.exercise.id)).map((ex) => ex.exercise.name))]
+        setAsking({ templateName: template.name, names })
+        setBusy(false)
+        return
+      }
     }
-    await finishTemplate(false, updatesOld)
+    await finishTemplates(false)
   }
 
-  /** Обновить шаблон (одна функция в базе — всё или ничего) и закрыть окно. Тренировка уже сохранена. */
-  const finishTemplate = async (addNew: boolean, updatesOld: boolean) => {
+  /** Обновить шаблоны (одна функция в базе — всё или ничего) и закрыть окно. Тренировка уже сохранена. */
+  const finishTemplates = async (addNew: boolean) => {
     setBusy(true)
-    if (!addNew && !updatesOld) return onDone()
     try {
-      await updateTemplateFromWorkout(workout.id, addNew)
-      await onDone('шаблон обновлён')
+      const names = await updateTemplatesFromWorkout(workout.id, addNew)
+      await onDone(names.length ? `Шаблоны обновлены: ${names.map((n) => `«${n}»`).join(', ')}` : undefined)
     } catch (err) {
-      toast.show(`Шаблон не обновлён: ${errorMessage(err)}`, 'error')
+      toast.show(`Шаблоны не обновлены: ${errorMessage(err)}`, 'error')
       await onDone()
     }
   }
@@ -410,14 +419,14 @@ function FinishModal({ workout, title, exercises, onClose, onDone, beforeSave, o
     return (
       <Modal
         open
-        onClose={busy ? () => undefined : () => void finishTemplate(false, asking.updatesOld)}
+        onClose={busy ? () => undefined : () => void finishTemplates(false)}
         title="Добавить новые упражнения в шаблон?"
         footer={
           <>
-            <Button variant="secondary" onClick={() => void finishTemplate(false, asking.updatesOld)} disabled={busy}>
+            <Button variant="secondary" onClick={() => void finishTemplates(false)} disabled={busy}>
               Нет
             </Button>
-            <Button onClick={() => void finishTemplate(true, asking.updatesOld)} loading={busy}>
+            <Button onClick={() => void finishTemplates(true)} loading={busy}>
               Добавить
             </Button>
           </>
@@ -427,7 +436,32 @@ function FinishModal({ workout, title, exercises, onClose, onDone, beforeSave, o
           <p>
             Тренировка сохранена. В шаблоне «{asking.templateName}» не было: {asking.names.join(', ')}.
           </p>
-          <p className="muted">«Добавить» — они встанут в конец шаблона со сделанными подходами. Подходы остальных упражнений шаблона обновятся в любом случае.</p>
+          <p className="muted">«Добавить» — они встанут в конец шаблона со сделанными подходами. Подходы остальных упражнений обновятся во всех шаблонах в любом случае.</p>
+        </div>
+      </Modal>
+    )
+  }
+
+  if (!confirmed) {
+    return (
+      <Modal
+        open
+        onClose={onClose}
+        title="Завершить тренировку?"
+        footer={
+          <>
+            <Button variant="secondary" onClick={onClose}>
+              Вернуться
+            </Button>
+            <Button onClick={() => setConfirmed(true)}>Завершить</Button>
+          </>
+        }
+      >
+        <div className="form-stack">
+          <InlineAlert tone="warning">
+            Не отмечено {unchecked} {plural(unchecked, 'подход', 'подхода', 'подходов')} — они не попадут в запись.
+          </InlineAlert>
+          <p className="muted">«Вернуться» — отметить сделанные подходы галочкой.</p>
         </div>
       </Modal>
     )
@@ -452,7 +486,7 @@ function FinishModal({ workout, title, exercises, onClose, onDone, beforeSave, o
       <div className="form-stack">
         {error && <InlineAlert>{error}</InlineAlert>}
         <p className="muted">
-          {workoutTitle(title)}: упражнений — {items.length}, подходов — {setCount}. Пустые подходы не сохранятся.
+          {workoutTitle(title)}: упражнений — {items.length}, подходов — {setCount}. Сохранятся только отмеченные подходы.
         </p>
         {invalid > 0 && (
           <p className="field__error">

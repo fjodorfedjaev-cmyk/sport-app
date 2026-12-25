@@ -13,12 +13,12 @@ export function RecentRecordsCard() {
   const { units, timeZone } = useWorkoutPrefs()
   const { data, error, loading, reload } = useAsync(listPersonalRecords, [])
   useDataChange('workouts', () => void reload())
-  // Свежие сверху; от одного упражнения — один, самый главный рекорд (один подход часто ставит сразу несколько)
+  // Свежие сверху; от одной категории (упражнения или группы, например «Бег») — один, самый главный рекорд
   const seen = new Set<string>()
   const latest = (data ?? [])
     .slice()
     .sort((a, b) => b.achieved_at.localeCompare(a.achieved_at) || RECORD_ORDER.indexOf(a.record) - RECORD_ORDER.indexOf(b.record))
-    .filter((r) => !seen.has(r.exercise_id) && seen.add(r.exercise_id))
+    .filter((r) => !seen.has(r.group_key) && seen.add(r.group_key))
     .slice(0, 3)
 
   return (
@@ -34,12 +34,14 @@ export function RecentRecordsCard() {
       {latest.length > 0 && (
         <ul className="ex-list">
           {latest.map((r) => (
-            <li key={`${r.exercise_id}-${r.record}`}>
+            <li key={`${r.group_key}-${r.record}`}>
               <Link to="/analytics/records" className="wk-row">
                 <span className="wk-row__main">
-                  <span className="wk-row__title">{r.exercise_name}</span>
+                  <span className="wk-row__title">{r.group_name}</span>
                   <span className="wk-row__meta num">
-                    {RECORD_LABEL[r.record]}: <b className="an-strong">{recordValue(r, units)}</b> · {formatDayLabel(dayKey(r.achieved_at, timeZone), timeZone)}
+                    {RECORD_LABEL[r.record]}: <b className="an-strong">{recordValue(r, units)}</b> ·{' '}
+                    {r.group_key !== r.exercise_id && `${r.exercise_name}, `}
+                    {formatDayLabel(dayKey(r.achieved_at, timeZone), timeZone)}
                   </span>
                 </span>
                 <LuChevronRight size={18} aria-hidden="true" className="wk-row__chev" />

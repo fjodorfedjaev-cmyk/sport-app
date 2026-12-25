@@ -107,14 +107,17 @@ export async function deleteTemplate(id: string): Promise<void> {
 }
 
 /**
- * Шаблон запоминает завершённую тренировку (одна функция в базе — всё или ничего):
- * у упражнений шаблона, сделанных в этот раз, подходы заменяются сделанными подходами.
- * addNew — добавить в конец шаблона упражнения, которых в нём не было.
+ * Шаблоны запоминают завершённую тренировку (одна функция в базе — всё или ничего):
+ * во всех шаблонах подходы упражнений, отмеченных в этой тренировке, заменяются этими подходами,
+ * если тренировка — самая свежая по упражнению. addNew — добавить в конец шаблона, по которому
+ * начата тренировка, упражнения, которых в нём не было. Возвращает названия изменённых шаблонов.
  */
-export async function updateTemplateFromWorkout(workoutId: string, addNew: boolean): Promise<void> {
-  const { error } = await supabase.rpc('update_template_from_workout', { p_workout_id: workoutId, p_add_new: addNew })
+export async function updateTemplatesFromWorkout(workoutId: string, addNew: boolean): Promise<string[]> {
+  const { data, error } = await supabase.rpc('update_templates_from_workout', { p_workout_id: workoutId, p_add_new: addNew })
   if (error) throw toAppError(error)
-  emitDataChange('templates')
+  const names = Array.isArray(data) ? (data as unknown[]).filter((x): x is string => typeof x === 'string') : []
+  if (names.length) emitDataChange('templates')
+  return names
 }
 
 /** Шаблон из выполненной тренировки: те же упражнения и подходы. */

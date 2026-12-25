@@ -68,5 +68,7 @@ export async function listPersonalRecords(): Promise<PersonalRecord[]> {
     distance_m: num(r.distance_m),
     load_per_hand: !!r.load_per_hand,
     reps_per_side: !!r.reps_per_side,
+    group_key: typeof r.group_key === 'string' ? r.group_key : String(r.exercise_id),
+    group_name: typeof r.group_name === 'string' ? r.group_name : String(r.exercise_name),
   }))
 }
