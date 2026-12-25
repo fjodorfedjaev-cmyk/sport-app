@@ -10,13 +10,13 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@1.25.0'
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.121.0'
 import { emptyContent, toModelInput, type Units } from './modelInput.ts'
-import { isValidContent, RESPONSE_SCHEMA, SYSTEM_PROMPT } from './prompt.ts'
+import { isValidContent, RESPONSE_SCHEMA, SYSTEM_PROMPT, trimContent } from './prompt.ts'
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void }
 
 const MODEL = 'claude-sonnet-5-5'
-// Русский текст и ~20 упражнений в неделю: ответ обычно 5–8 тыс. токенов.
-const MAX_TOKENS = 12000
+// Короткий формат: ответ ~150 слов (несколько сотен токенов).
+const MAX_TOKENS = 1200
 const ALLOWED_ORIGINS = ['https://fjodorfedjaev-cmyk.github.io', 'http://localhost:5173', 'http://127.0.0.1:5173']
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -65,7 +65,7 @@ async function callModel(input: unknown) {
     system: SYSTEM_PROMPT,
     messages: [{
       role: 'user',
-      content: `Данные за неделю (JSON). Сделай разбор и план на следующую неделю.\n\n${JSON.stringify(input)}`,
+      content: `Данные за неделю (JSON). Сделай короткий разбор: только главное.\n\n${JSON.stringify(input)}`,
     }],
   }
   const response = await client.beta.messages.create(params)
@@ -81,7 +81,7 @@ async function callModel(input: unknown) {
   }
   if (!isValidContent(content)) throw new Error('REVIEW:ИИ вернул ответ не по формату. Попробуем ещё раз через час.')
   return {
-    content,
+    content: trimContent(content as Record<string, unknown>),
     model: response.model,
     input_tokens: response.usage.input_tokens + (response.usage.cache_read_input_tokens ?? 0) + (response.usage.cache_creation_input_tokens ?? 0),
     output_tokens: response.usage.output_tokens,

@@ -2306,7 +2306,7 @@
 }
 .review-table th:last-child,
 .review-table td:last-child {
-  width: 17%;
+  width: 19%;
 }
 @media (max-width: 420px) {
   .review-table {
@@ -2316,7 +2316,11 @@
 .review-change {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 2px;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--c-text-2);
 }
 .review-head {
   display: flex;
@@ -2388,4 +2392,37 @@
   .review-tables {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+.review-actions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.review-actions li {
+  position: relative;
+  padding-left: var(--sp-4);
+  line-height: 1.4;
+  font-weight: 600;
+}
+.review-actions li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.55em;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-full);
+  background: var(--c-accent);
+}
+.review-section .review-actions {
+  margin-top: var(--sp-3);
+}
+.review-change.is-good {
+  color: var(--c-accent);
+}
+.review-change.is-bad {
+  color: var(--c-danger);
 }

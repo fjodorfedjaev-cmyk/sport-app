@@ -359,27 +359,20 @@ export interface PersonalRecord {
 
 export type WeeklyReviewStatus = 'pending' | 'ok' | 'error' | 'empty'
 
-export interface ReviewPlanItem {
-  exercise: string
-  last_week: string
-  trend_month: string
-  next_week: string
-  reason: string
-}
-
+/**
+ * Ответ модели (короткий формат). Точно есть только summary: старые разборы
+ * в прежнем формате показываются по тем полям, что совпадают.
+ */
 export interface WeeklyReviewContent {
   summary: string
-  trends: { week_vs_prev: string[]; month_vs_prev: string[] }
-  strength?: ReviewPlanItem[]
-  volume?: { muscle_group: string; sets_last_week: number; sets_avg_month: number; recommendation: string }[]
-  frequency?: string
-  cardio?: ReviewPlanItem[]
-  goals?: { goal: string; progress_week: string; progress_month: string; comment: string }[]
-  deload?: string | null
+  key_actions?: string[]
+  dynamics_comment?: string[]
+  goals?: { goal: string; comment?: string }[]
   body?: string | null
   nutrition?: string[]
-  warnings?: string[]
-  next_week_plan?: string[]
+  frequency_rest?: string
+  /** Новый формат — строки; в старых разборах тут были объекты (не показываются) */
+  cardio?: unknown[] | null
 }
 
 /** Показатели одной недели или периода из stats (метрика: кг, метры, секунды). */
@@ -406,7 +399,13 @@ export interface WeeklyReview {
   week_start: string
   status: WeeklyReviewStatus
   content: WeeklyReviewContent | null
-  stats: { week_vs_prev?: ReviewCompare; month_vs_prev?: ReviewCompare; week_end?: string } | null
+  stats: {
+    week_vs_prev?: ReviewCompare
+    month_vs_prev?: ReviewCompare
+    week_end?: string
+    body?: { weight_weekly?: { week_start: string; avg_kg: number; entries: number }[] }
+    goals?: { type: string; start_value: number | null; target_value: number; current: number | null }[]
+  } | null
   error_text: string | null
   attempts: number
   created_at: string

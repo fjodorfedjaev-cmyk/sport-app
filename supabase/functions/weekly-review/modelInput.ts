@@ -190,6 +190,6 @@ export function emptyContent(stats: J) {
   }
   return {
     summary: 'На прошлой неделе записей не было: ни тренировок, ни взвешиваний, ни замеров.',
-    trends: { week_vs_prev: [], month_vs_prev: month },
+    dynamics_comment: month,
   }
 }

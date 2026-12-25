@@ -4,20 +4,35 @@ import { Card } from '@/components/ui'
 import { dayKeyFromNumber, dayNumber, formatDayShort } from '@/lib/dates'
 import { formatMinSec, formatMinutes, formatNumber } from '@/lib/format'
 import { UNIT_LABEL, distanceFromM, paceFromSecPerKm, weightFromKg } from '@/lib/units'
-import type { DistanceUnit, ReviewCompare, ReviewMetrics, ReviewPlanItem, WeeklyReview, WeightUnit } from '@/types/models'
+import type { DistanceUnit, ReviewCompare, ReviewMetrics, WeeklyReview, WeightUnit } from '@/types/models'
 
-// Полный разбор недели: разделы по порядку. Цифры таблицы «Динамика» — из stats
-// (посчитаны сервером в метрике, здесь только пересчёт в единицы пользователя).
+// Разбор недели (короткий формат). Цифры «Динамики» — из stats (посчитаны сервером в метрике,
+// здесь только пересчёт в единицы пользователя и цвет по смыслу).
 
 export interface ReviewUnits {
   weight: WeightUnit
   distance: DistanceUnit
 }
 
-/** «14–20 дек.» для недели, начинающейся с weekStart. */
+/** «14 дек — 20 дек» для недели, начинающейся с weekStart. */
 export function weekLabel(weekStart: string) {
   const end = dayKeyFromNumber(dayNumber(weekStart) + 6)
   return `${formatDayShort(weekStart)} — ${formatDayShort(end)}`
+}
+
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim() !== '') : [])
+
+/** Главные действия на неделю (и на главной, и в подробном разборе). */
+export function KeyActions({ items }: { items?: unknown }) {
+  const list = strings(items).slice(0, 3)
+  if (!list.length) return null
+  return (
+    <ul className="review-actions">
+      {list.map((t, i) => (
+        <li key={i}>{t}</li>
+      ))}
+    </ul>
+  )
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -28,34 +43,13 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function Lines({ items }: { items?: string[] }) {
-  if (!items?.length) return null
+function Lines({ items }: { items?: unknown }) {
+  const list = strings(items)
+  if (!list.length) return null
   return (
     <ul className="review-lines">
-      {items.map((t, i) => (
+      {list.map((t, i) => (
         <li key={i}>{t}</li>
-      ))}
-    </ul>
-  )
-}
-
-function PlanList({ items }: { items: ReviewPlanItem[] }) {
-  return (
-    <ul className="review-plan">
-      {items.map((p, i) => (
-        <li key={i} className="review-plan__item">
-          <div className="review-plan__name">{p.exercise}</div>
-          <div className="review-plan__row">
-            <span className="muted">Было:</span> <span className="num">{p.last_week}</span>
-          </div>
-          <div className="review-plan__row review-plan__next">
-            <span className="muted">Дальше:</span> <span className="num">{p.next_week}</span>
-          </div>
-          <div className="review-plan__why muted">
-            {p.trend_month}
-            {p.reason ? ` · ${p.reason}` : ''}
-          </div>
-        </li>
       ))}
     </ul>
   )
@@ -63,46 +57,100 @@ function PlanList({ items }: { items: ReviewPlanItem[] }) {
 
 /* ---------- Динамика ---------- */
 
-type Row = { label: string; get: (m: ReviewMetrics) => number | null; fmt: (v: number) => string; key: keyof ReviewMetrics }
+/** up — больше значит лучше, down — меньше значит лучше, none — без оценки (серый). */
+type Better = 'up' | 'down' | 'none'
+type Pair = { cur: number | null; prev: number | null; pct: number | null }
+type Row = { key: string; label: string; better: Better; fmt: (v: number) => string; week: Pair; month: Pair }
 
-function rows(u: ReviewUnits): Row[] {
-  const w = UNIT_LABEL.weight[u.weight]
-  const d = UNIT_LABEL.distance[u.distance]
-  return [
-    { key: 'workouts', label: 'Тренировки', get: (m) => m.workouts, fmt: (v) => String(v) },
-    { key: 'minutes', label: 'Время', get: (m) => m.minutes, fmt: (v) => formatMinutes(v) },
-    { key: 'tonnage_kg', label: `Тоннаж, ${w}`, get: (m) => m.tonnage_kg, fmt: (v) => formatNumber(weightFromKg(v, u.weight), 0) },
-    { key: 'sets', label: 'Силовые подходы', get: (m) => m.sets, fmt: (v) => String(v) },
-    { key: 'cardio_distance_m', label: `Кардио, ${d}`, get: (m) => m.cardio_distance_m, fmt: (v) => formatNumber(distanceFromM(v, u.distance), 1) },
-    { key: 'cardio_duration_sec', label: 'Время кардио', get: (m) => m.cardio_duration_sec, fmt: (v) => formatMinutes(Math.round(v / 60)) },
-    {
-      key: 'cardio_pace_sec_per_km',
-      label: `Темп, мин/${d}`,
-      get: (m) => m.cardio_pace_sec_per_km,
-      fmt: (v) => formatMinSec(paceFromSecPerKm(v, u.distance)),
-    },
-  ]
+const pct = (cur: number | null, prev: number | null) =>
+  cur === null || prev === null || prev === 0 ? null : Math.round(((cur - prev) / prev) * 100)
+
+const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null)
+
+/** Средний вес: за разбираемую неделю и прошлую; за 4 недели и 4 до них (средние недельных средних). */
+function weightPairs(review: WeeklyReview): { week: Pair; month: Pair } | null {
+  const list = review.stats?.body?.weight_weekly ?? []
+  if (!list.length) return null
+  const ws = dayNumber(review.week_start)
+  const byWeek = (from: number, to: number) => list.filter((w) => {
+    const d = (ws - dayNumber(w.week_start)) / 7
+    return d >= from && d <= to
+  }).map((w) => Number(w.avg_kg))
+  const wc = avg(byWeek(0, 0)), wp = avg(byWeek(1, 1)), mc = avg(byWeek(0, 3)), mp = avg(byWeek(4, 7))
+  return { week: { cur: wc, prev: wp, pct: pct(wc, wp) }, month: { cur: mc, prev: mp, pct: pct(mc, mp) } }
 }
 
-function Change({ pct }: { pct: number | null | undefined }) {
-  if (pct === null || pct === undefined) return <span className="muted">—</span>
-  const Icon = pct > 0 ? LuArrowUp : pct < 0 ? LuArrowDown : LuMinus
+/** Направление цели по весу: снизить → меньше лучше, набрать → больше лучше; без цели — серый. */
+function weightBetter(review: WeeklyReview): Better {
+  const g = review.stats?.goals?.find((x) => x.type === 'body_weight')
+  if (!g) return 'none'
+  const from = g.start_value ?? g.current
+  if (from === null || from === undefined || Number(g.target_value) === Number(from)) return 'none'
+  return Number(g.target_value) > Number(from) ? 'up' : 'down'
+}
+
+function buildRows(review: WeeklyReview, u: ReviewUnits): Row[] {
+  const wk = review.stats?.week_vs_prev
+  const mo = review.stats?.month_vs_prev
+  const w = UNIT_LABEL.weight[u.weight]
+  const d = UNIT_LABEL.distance[u.distance]
+  const pair = (cmp: ReviewCompare | undefined, k: keyof ReviewMetrics): Pair => {
+    const num = (m: ReviewMetrics | undefined) => {
+      const v = m?.[k]
+      return typeof v === 'number' ? v : null
+    }
+    const cur = num(cmp?.cur), prev = num(cmp?.prev)
+    const p = cmp?.change_pct?.[k]
+    return { cur, prev, pct: typeof p === 'number' ? p : pct(cur, prev) }
+  }
+  const metric = (key: keyof ReviewMetrics, label: string, better: Better, fmt: (v: number) => string): Row => ({
+    key, label, better, fmt, week: pair(wk, key), month: pair(mo, key),
+  })
+  const rows: Row[] = []
+  if (wk || mo) {
+    rows.push(
+      metric('workouts', 'Тренировки', 'up', (v) => String(v)),
+      metric('minutes', 'Время', 'up', (v) => formatMinutes(v)),
+      metric('tonnage_kg', `Тоннаж, ${w}`, 'up', (v) => formatNumber(weightFromKg(v, u.weight), 0)),
+      metric('sets', 'Подходы', 'up', (v) => String(v)),
+      metric('cardio_distance_m', `Кардио, ${d}`, 'up', (v) => formatNumber(distanceFromM(v, u.distance), 1)),
+      metric('cardio_pace_sec_per_km', `Темп, мин/${d}`, 'down', (v) => formatMinSec(paceFromSecPerKm(v, u.distance))),
+    )
+  }
+  const wp = weightPairs(review)
+  if (wp) {
+    rows.push({ key: 'weight', label: `Вес тела, ${w}`, better: weightBetter(review), fmt: (v) => formatNumber(weightFromKg(v, u.weight), 1), ...wp })
+  }
+  return rows
+}
+
+/** «↑ 12%» / «↓ 8%»: цвет по смыслу (зелёный — лучше, красный — хуже, серый — нейтрально). */
+function Change({ value, better }: { value: number | null; better: Better }) {
+  if (value === null) return <span className="review-change">—</span>
+  const Icon = value > 0 ? LuArrowUp : value < 0 ? LuArrowDown : LuMinus
+  const tone =
+    value === 0 || better === 'none' ? '' : (value > 0) === (better === 'up') ? ' is-good' : ' is-bad'
   return (
-    <span className="review-change num">
-      <Icon size={14} aria-hidden="true" />
-      {pct > 0 ? '+' : pct < 0 ? '−' : ''}
-      {Math.abs(Math.round(pct))}%
+    <span className={`review-change num${tone}`}>
+      <Icon size={15} aria-hidden="true" />
+      {Math.abs(value)}%
     </span>
   )
 }
 
-function CompareTable({ title, cmp, curLabel, prevLabel, units }: { title: string; cmp: ReviewCompare; curLabel: string; prevLabel: string; units: ReviewUnits }) {
-  const list = rows(units).filter((r) => (r.get(cmp.cur) ?? 0) !== 0 || (r.get(cmp.prev) ?? 0) !== 0)
+function DynamicsTable({ title, rows, pick, curLabel, prevLabel }: {
+  title: string
+  rows: Row[]
+  pick: (r: Row) => Pair
+  curLabel: string
+  prevLabel: string
+}) {
+  const list = rows.filter((r) => {
+    const p = pick(r)
+    return (p.cur ?? 0) !== 0 || (p.prev ?? 0) !== 0
+  })
   if (!list.length) return null
-  const show = (r: Row, m: ReviewMetrics) => {
-    const v = r.get(m)
-    return v === null || v === 0 ? '—' : r.fmt(v)
-  }
+  const show = (r: Row, v: number | null) => (v === null || v === 0 ? '—' : r.fmt(v))
   return (
     <table className="review-table">
       <caption>{title}</caption>
@@ -117,16 +165,19 @@ function CompareTable({ title, cmp, curLabel, prevLabel, units }: { title: strin
         </tr>
       </thead>
       <tbody>
-        {list.map((r) => (
-          <tr key={r.key}>
-            <th scope="row">{r.label}</th>
-            <td className="num">{show(r, cmp.cur)}</td>
-            <td className="num muted">{show(r, cmp.prev)}</td>
-            <td>
-              <Change pct={cmp.change_pct?.[r.key]} />
-            </td>
-          </tr>
-        ))}
+        {list.map((r) => {
+          const p = pick(r)
+          return (
+            <tr key={r.key}>
+              <th scope="row">{r.label}</th>
+              <td className="num">{show(r, p.cur)}</td>
+              <td className="num muted">{show(r, p.prev)}</td>
+              <td>
+                <Change value={p.prev ? p.pct : null} better={r.better} />
+              </td>
+            </tr>
+          )
+        })}
       </tbody>
     </table>
   )
@@ -137,108 +188,62 @@ function CompareTable({ title, cmp, curLabel, prevLabel, units }: { title: strin
 export function ReviewView({ review, units }: { review: WeeklyReview; units: ReviewUnits }) {
   const c = review.content
   if (!c) return null
-  const wk = review.stats?.week_vs_prev
-  const mo = review.stats?.month_vs_prev
-  const hasTrends = c.trends.week_vs_prev.length > 0 || c.trends.month_vs_prev.length > 0
+  const rows = buildRows(review, units)
+  const goals = (Array.isArray(c.goals) ? c.goals : []).filter((g) => g && typeof g.goal === 'string')
+  const cardio = strings(c.cardio)
+  const hasDynamics = rows.length > 0 || strings(c.dynamics_comment).length > 0
 
   return (
     <div className="an-stack">
       <Section title="Итог">
         <p className="review-summary">{c.summary}</p>
+        <KeyActions items={c.key_actions} />
       </Section>
 
-      {(wk || mo || hasTrends) && (
+      {hasDynamics && (
         <Section title="Динамика">
           <div className="review-tables">
-            {wk && <CompareTable title="Неделя к неделе" cmp={wk} curLabel="Прошлая" prevLabel="До неё" units={units} />}
-            {mo && <CompareTable title="4 недели к 4 неделям" cmp={mo} curLabel="4 нед." prevLabel="До них" units={units} />}
+            <DynamicsTable title="Неделя к неделе" rows={rows} pick={(r) => r.week} curLabel="Прошлая" prevLabel="До неё" />
+            <DynamicsTable title="4 недели к 4 неделям" rows={rows} pick={(r) => r.month} curLabel="4 нед." prevLabel="До них" />
           </div>
-          <Lines items={[...c.trends.week_vs_prev, ...c.trends.month_vs_prev]} />
+          <Lines items={c.dynamics_comment} />
         </Section>
       )}
 
-      {!!c.strength?.length && (
-        <Section title="Силовые">
-          <PlanList items={c.strength} />
-        </Section>
-      )}
-
-      {!!c.volume?.length && (
-        <Section title="Объём по группам мышц">
-          <ul className="review-plan">
-            {c.volume.map((v, i) => (
-              <li key={i} className="review-plan__item">
-                <div className="review-plan__name">
-                  {v.muscle_group}{' '}
-                  <span className="muted num">
-                    · {formatNumber(v.sets_last_week, 0)} подх. (в среднем {formatNumber(v.sets_avg_month, 1)})
-                  </span>
-                </div>
-                <div className="review-plan__why">{v.recommendation}</div>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-
-      {c.frequency && (
-        <Section title="Частота и отдых">
-          <p>{c.frequency}</p>
-        </Section>
-      )}
-
-      {!!c.cardio?.length && (
-        <Section title="Кардио">
-          <PlanList items={c.cardio} />
-        </Section>
-      )}
-
-      {!!c.goals?.length && (
+      {goals.length > 0 && (
         <Section title="Цели">
           <ul className="review-plan">
-            {c.goals.map((g, i) => (
+            {goals.map((g, i) => (
               <li key={i} className="review-plan__item">
                 <div className="review-plan__name">{g.goal}</div>
-                <div className="review-plan__row">
-                  <span className="muted">За неделю:</span> {g.progress_week}
-                </div>
-                <div className="review-plan__row">
-                  <span className="muted">За месяц:</span> {g.progress_month}
-                </div>
-                <div className="review-plan__why">{g.comment}</div>
+                {typeof g.comment === 'string' && <div className="review-plan__why">{g.comment}</div>}
               </li>
             ))}
           </ul>
         </Section>
       )}
 
-      {c.deload && (
-        <Section title="Облегчённая неделя">
-          <p>{c.deload}</p>
-        </Section>
-      )}
-
-      {c.body && (
+      {typeof c.body === 'string' && c.body && (
         <Section title="Тело">
           <p>{c.body}</p>
         </Section>
       )}
 
-      {!!c.nutrition?.length && (
+      {strings(c.nutrition).length > 0 && (
         <Section title="Питание">
           <Lines items={c.nutrition} />
         </Section>
       )}
 
-      {!!c.warnings?.length && (
-        <Section title="Внимание">
-          <Lines items={c.warnings} />
+      {typeof c.frequency_rest === 'string' && c.frequency_rest && (
+        <Section title="Частота и отдых">
+          <p>{c.frequency_rest}</p>
         </Section>
       )}
 
-      {!!c.next_week_plan?.length && (
-        <Section title="План на неделю">
-          <Lines items={c.next_week_plan} />
+      {cardio.length > 0 && (
+        <Section title="Кардио">
+          <Lines items={cardio} />
         </Section>
       )}
     </div>

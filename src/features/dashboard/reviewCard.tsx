@@ -1,11 +1,11 @@
 import { LuSparkles } from 'react-icons/lu'
 import { useAccount } from '@/app/providers/AuthProvider'
 import { ButtonLink, Card, ErrorState, InlineAlert, Skeleton, Spinner } from '@/components/ui'
-import { weekLabel } from '@/features/reviews/ReviewView'
+import { KeyActions, weekLabel } from '@/features/reviews/ReviewView'
 import { useReviews } from '@/features/reviews/useReviews'
 
 /**
- * «Разбор недели»: итог последнего ИИ-разбора и 2–3 главные рекомендации.
+ * «Разбор недели»: итог последнего ИИ-разбора, до 3 главных действий и «Открыть».
  * Состояния: выключен, готовится, ошибка, пустая неделя, готов.
  */
 export function WeeklyReviewCard() {
@@ -14,7 +14,6 @@ export function WeeklyReviewCard() {
   const review = data?.[0] ?? null
   const c = review?.content
 
-  const recs = c ? [...(c.warnings ?? []).slice(0, 1), ...(c.next_week_plan ?? [])].slice(0, 3) : []
 
   return (
     <Card title="Разбор недели" icon={<LuSparkles size={16} />} className="wide-card">
@@ -48,13 +47,7 @@ export function WeeklyReviewCard() {
             </InlineAlert>
           )}
           {c && <p className="review-card__summary">{c.summary}</p>}
-          {recs.length > 0 && (
-            <ul className="review-lines">
-              {recs.map((t, i) => (
-                <li key={i}>{t}</li>
-              ))}
-            </ul>
-          )}
+          {c && <KeyActions items={c.key_actions} />}
           {(review.status === 'ok' || review.status === 'empty') && (
             <div className="button-row button-row--start">
               <ButtonLink to="/analytics/review" size="sm">
