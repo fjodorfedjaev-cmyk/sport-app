@@ -22,6 +22,7 @@ declare
   ts_a uuid; ts_b uuid; wk_t uuid; ex_db uuid; ex_hyp uuid; ex_own uuid;
   gl_a uuid; gl_b uuid; ex_g uuid; ex_reps uuid;
   ex_run uuid; we_i uuid; st_i uuid; wk_i uuid;
+  rv_a uuid; rv_b uuid;
   r text[] := '{}';
 begin
   insert into public.invitations(token_hash, role, note) values (private.hash_token(tok_a),'admin','test');
@@ -441,6 +442,42 @@ begin
   exception when others then
     r := r || (case when sqlerrm = 'EXERCISE_TRACKING_LOCKED' then 'OK' else 'FAIL' end || '|tracking of exercise used in goal is locked|' || sqlerrm);
   end;
+
+  -- ===== Еженедельный ИИ-разбор: строки пишет только сервер (здесь — от имени postgres) =====
+  select count(*) into n from public.user_settings where user_id in (ua, ub) and not ai_review_enabled;
+  r := r || (case when n = 2 then 'OK' else 'FAIL' end || '|AI review is off by default|rows=' || n);
+  insert into public.weekly_reviews(user_id, week_start, status, content) values (ua, date '2026-01-05', 'ok', '{"summary":"A"}') returning id into rv_a;
+  insert into public.weekly_reviews(user_id, week_start, status, content) values (ub, date '2026-01-05', 'ok', '{"summary":"B"}') returning id into rv_b;
+  begin
+    insert into public.weekly_reviews(user_id, week_start, status) values (ua, date '2026-01-05', 'ok');
+    r := r || 'FAIL|one review per user and week|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23505' then 'OK' else 'FAIL' end || '|one review per user and week|' || sqlerrm);
+  end;
+  begin
+    insert into public.weekly_reviews(user_id, week_start, status) values (ua, date '2026-01-19', 'done');
+    r := r || 'FAIL|review status is checked|inserted'::text;
+  exception when others then
+    r := r || (case when sqlstate = '23514' then 'OK' else 'FAIL' end || '|review status is checked|' || sqlerrm);
+  end;
+  -- Попытки: не больше 3 за неделю, готовый разбор не повторяется
+  t := public.weekly_review_claim(ua, date '2026-01-12');
+  t := t || ',' || public.weekly_review_claim(ua, date '2026-01-12');
+  update public.weekly_reviews set status = 'error' where user_id = ua and week_start = date '2026-01-12';
+  t := t || ',' || public.weekly_review_claim(ua, date '2026-01-12');
+  update public.weekly_reviews set status = 'error' where user_id = ua and week_start = date '2026-01-12';
+  t := t || ',' || public.weekly_review_claim(ua, date '2026-01-12');
+  update public.weekly_reviews set status = 'error' where user_id = ua and week_start = date '2026-01-12';
+  t := t || ',' || public.weekly_review_claim(ua, date '2026-01-12') || ',' || public.weekly_review_claim(ua, date '2026-01-05');
+  select attempts into n from public.weekly_reviews where user_id = ua and week_start = date '2026-01-12';
+  r := r || (case when t = 'claimed,pending,claimed,claimed,error,ok' and n = 3 then 'OK' else 'FAIL' end || '|review claim: max 3 attempts, done week not repeated|' || t || ' attempts=' || n);
+  delete from public.weekly_reviews where user_id = ua and week_start = date '2026-01-12';
+  j := public.weekly_review_stats(ua, (current_date - 14));
+  r := r || (case when j ? 'weeks' and j ? 'has_activity' and not (j::text like '%@test.local%') and not (j::text like '%Тест А%') then 'OK' else 'FAIL' end || '|review stats built, no email or name inside|' || left(j::text, 80));
+  select count(*) into n from public.weekly_review_week(ua) w where w is not null;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|review week is computed for user|rows=' || n);
+  ok := public.weekly_review_check_secret('wrong-secret');
+  r := r || (case when not ok then 'OK' else 'FAIL' end || '|wrong cron secret is rejected|' || ok);
 
   -- ===== Пользователь Б =====
   perform set_config('request.jwt.claims', json_build_object('sub', ub, 'role', 'authenticated')::text, true);
@@ -989,6 +1026,59 @@ begin
   r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|B can set forearm goal|rows=' || n);
   select trim_scale(g.value)::text into t from public.goal_values(jsonb_build_array(jsonb_build_object('key', 'f', 'type', 'measurement', 'measurement_field', 'forearm_cm'))) g;
   r := r || (case when t = '29' then 'OK' else 'FAIL' end || '|goal_values reads own forearm|' || coalesce(t, 'null'));
+  -- ИИ-разбор: Б видит только свой разбор, писать разборы не может никто из клиентов
+  select count(*), count(*) filter (where user_id = ub) into n, m from public.weekly_reviews;
+  r := r || (case when n = 1 and m = 1 then 'OK' else 'FAIL' end || '|B sees only own weekly reviews|' || n || '/' || m);
+  select count(*) into n from public.weekly_reviews where id = rv_a;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot read A review|rows=' || n);
+  begin
+    insert into public.weekly_reviews(user_id, week_start, status) values (ub, date '2026-02-02', 'ok');
+    r := r || 'FAIL|client cannot insert own review|inserted'::text;
+  exception when others then r := r || ('OK|client cannot insert own review|' || sqlerrm); end;
+  begin
+    insert into public.weekly_reviews(user_id, week_start, status) values (ua, date '2026-02-02', 'ok');
+    r := r || 'FAIL|client cannot insert review for A|inserted'::text;
+  exception when others then r := r || ('OK|client cannot insert review for A|' || sqlerrm); end;
+  begin
+    update public.weekly_reviews set content = '{"summary":"hack"}' where id = rv_b;
+    r := r || 'FAIL|client cannot change own review|updated'::text;
+  exception when others then r := r || ('OK|client cannot change own review|' || sqlerrm); end;
+  begin
+    update public.weekly_reviews set status = 'error' where id = rv_a;
+    get diagnostics n = row_count;
+    r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot change A review|rows=' || n);
+  exception when others then r := r || ('OK|B cannot change A review|' || sqlerrm); end;
+  begin
+    delete from public.weekly_reviews where id in (rv_a, rv_b);
+    get diagnostics n = row_count;
+    r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|client cannot delete reviews|rows=' || n);
+  exception when others then r := r || ('OK|client cannot delete reviews|' || sqlerrm); end;
+  update public.user_settings set ai_review_enabled = true where user_id = ub;
+  get diagnostics n = row_count;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|B can turn on own AI review|rows=' || n);
+  update public.user_settings set ai_review_enabled = true where user_id = ua;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot turn on AI review for A|rows=' || n);
+  begin
+    perform public.weekly_review_stats(ua, current_date - 14);
+    r := r || 'FAIL|client cannot call weekly_review_stats|called'::text;
+  exception when others then r := r || ('OK|client cannot call weekly_review_stats|' || sqlerrm); end;
+  begin
+    perform public.weekly_review_claim(ub, date '2026-02-02');
+    r := r || 'FAIL|client cannot call weekly_review_claim|called'::text;
+  exception when others then r := r || ('OK|client cannot call weekly_review_claim|' || sqlerrm); end;
+  begin
+    perform public.weekly_review_check_secret('x');
+    r := r || 'FAIL|client cannot call weekly_review_check_secret|called'::text;
+  exception when others then r := r || ('OK|client cannot call weekly_review_check_secret|' || sqlerrm); end;
+  begin
+    perform public.weekly_review_week(ub);
+    r := r || 'FAIL|client cannot call weekly_review_week|called'::text;
+  exception when others then r := r || ('OK|client cannot call weekly_review_week|' || sqlerrm); end;
+  begin
+    perform private.weekly_review_dispatch();
+    r := r || 'FAIL|client cannot start review dispatch|called'::text;
+  exception when others then r := r || ('OK|client cannot start review dispatch|' || sqlerrm); end;
   execute 'reset role';
 
   -- ===== Админ А =====
@@ -1081,6 +1171,10 @@ begin
   select count(*) filter (where load_per_hand), count(*) filter (where reps_per_side) into n, m from public.exercises where user_id is null;
   r := r || (case when n = 10 and m = 2 then 'OK' else 'FAIL' end || '|system dumbbell flags unchanged|' || n || '/' || m);
 
+  select count(*) into n from public.user_settings where user_id = ua and not ai_review_enabled;
+  select count(*) into m from public.weekly_reviews where id = rv_a and status = 'ok' and content->>'summary' = 'A';
+  r := r || (case when n = 1 and m = 1 then 'OK' else 'FAIL' end || '|A review and AI setting unchanged after B attempts|' || n || '/' || m);
+
   -- ===== Б после блокировки =====
   perform set_config('request.jwt.claims', json_build_object('sub', ub, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
@@ -1149,6 +1243,8 @@ begin
     insert into public.workouts(status, planned_date) values ('planned', current_date);
     r := r || 'FAIL|blocked B cannot add workout|inserted'::text;
   exception when others then r := r || ('OK|blocked B cannot add workout|' || sqlerrm); end;
+  select count(*) into n from public.weekly_reviews;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|blocked B sees no weekly reviews|rows=' || n);
   execute 'reset role';
 
   -- ===== Аноним =====
@@ -1232,6 +1328,14 @@ begin
     perform public.save_workout_content(wk_a, '[]'::jsonb);
     r := r || 'FAIL|anon cannot call save_workout_content|called'::text;
   exception when others then r := r || ('OK|anon cannot call save_workout_content|' || sqlerrm); end;
+  begin
+    perform count(*) from public.weekly_reviews;
+    r := r || 'FAIL|anon cannot read weekly reviews|read ok'::text;
+  exception when others then r := r || ('OK|anon cannot read weekly reviews|' || sqlerrm); end;
+  begin
+    perform public.weekly_review_check_secret('x');
+    r := r || 'FAIL|anon cannot call weekly_review_check_secret|called'::text;
+  exception when others then r := r || ('OK|anon cannot call weekly_review_check_secret|' || sqlerrm); end;
   execute 'reset role';
 
   -- Уборка
@@ -1256,6 +1360,8 @@ begin
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|cascade delete cleans favorites|left=' || n);
   select count(*) into n from public.template_sets where user_id in (ua, ub);
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|cascade delete cleans template sets|left=' || n);
+  select count(*) into n from public.weekly_reviews where user_id in (ua, ub);
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|cascade delete cleans weekly reviews|left=' || n);
   select count(*) into n from public.exercises where user_id is null;
   r := r || (case when n >= 40 then 'OK' else 'FAIL' end || '|system exercises survive user deletion|count=' || n);
   insert into t_results(check_name, ok, detail)
