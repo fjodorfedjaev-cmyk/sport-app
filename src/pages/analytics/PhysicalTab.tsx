@@ -5,12 +5,11 @@ import { ButtonLink, Card, Chart, EmptyState, ErrorState, Segmented, type ChartP
 import { AnalyticsSkeleton, Toolbar } from '@/features/analytics/common'
 import { MEASUREMENT_FIELDS } from '@/features/body/measurementFields'
 import { WeightChart } from '@/features/body/WeightChart'
-import { dailyAverages } from '@/features/body/weightStats'
 import { useAsync } from '@/hooks/useAsync'
 import { useDataChange } from '@/lib/dataEvents'
 import { dayKey, dayNumber, todayKey } from '@/lib/dates'
 import { formatNumber } from '@/lib/format'
-import { UNIT_LABEL, lengthFromCm, weightFromKg } from '@/lib/units'
+import { UNIT_LABEL, lengthFromCm } from '@/lib/units'
 import { listMeasurements } from '@/services/measurements.service'
 import { listWeights } from '@/services/weight.service'
 import type { BodyMeasurement } from '@/types/models'
@@ -40,10 +39,6 @@ export default function PhysicalTab() {
     return Math.min(today - 6, ...days)
   }, [period, today, weights, measurements, timeZone])
 
-  const weightPoints = useMemo(
-    () => dailyAverages(weights, timeZone, fromDay).map((p) => ({ day: p.day, key: p.key, value: weightFromKg(p.avgKg, settings.weight_unit) })),
-    [weights, timeZone, fromDay, settings.weight_unit],
-  )
   // Замеры, у которых есть хотя бы одно значение (за всё время)
   const fields = useMemo(() => MEASUREMENT_FIELDS.filter((f) => measurements.some((m) => m[f.key] !== null)), [measurements])
 
@@ -74,7 +69,15 @@ export default function PhysicalTab() {
         <Segmented label="Период" hideLabel value={period} onChange={setPeriod} options={PERIODS} />
       </Toolbar>
       <Card title={`Вес, ${UNIT_LABEL.weight[settings.weight_unit]}`} className="chart-card">
-        <WeightChart points={weightPoints} fromDay={fromDay} toDay={today} unit={UNIT_LABEL.weight[settings.weight_unit]} withYear={withYear} />
+        <WeightChart
+          entries={weights}
+          fromDay={fromDay}
+          toDay={today}
+          unit={settings.weight_unit}
+          timeZone={timeZone}
+          hour12={settings.time_format === '12h'}
+          withYear={withYear}
+        />
       </Card>
       {fields.map((f) => {
         const pct = f.kind === 'percent'

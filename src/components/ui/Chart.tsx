@@ -7,11 +7,15 @@ import { formatNumber, plural } from '@/lib/format'
 // Ширина подстраивается под контейнер, касание/наведение показывает значение и дату.
 
 export interface ChartPoint {
-  /** Номер дня (dayNumber). Для недельных столбиков — первый день недели. */
+  /** Номер дня (dayNumber). Для недельных столбиков — первый день недели. С timed — дробный: день + доля суток. */
   day: number
   /** Ключ дня YYYY-MM-DD — для подписи. */
   key: string
   value: number
+  /** Уникальный id, если за один день несколько точек. */
+  id?: string
+  /** Своя подпись даты при касании (например, со временем). */
+  dateLabel?: string
 }
 
 export interface ChartProps {
@@ -36,10 +40,23 @@ export interface ChartProps {
   emptyText?: string
   /** Текст, когда точка одна (для линии). */
   singleText?: string
+  /** Точки стоят внутри суток (дробный day): шкала включает весь последний день. */
+  timed?: boolean
+  /** Бледные точки позади линии. */
+  backdrop?: ChartPoint[]
+  /** Точки на линии: auto — пока их не больше 45, always — все, none — только линия. */
+  dots?: 'auto' | 'always' | 'none'
+  /** Пояснение перед значением при касании: «среднее за 7 дней». */
+  readoutLabel?: string
+  /** Мини-график: без осей, подписей и касаний. */
+  compact?: boolean
 }
 
 const HEIGHT = 200
 const PAD = { top: 16, right: 14, bottom: 26, left: 44 }
+const COMPACT_HEIGHT = 56
+const COMPACT_PAD = { top: 6, right: 5, bottom: 6, left: 5 }
+const MAX_AUTO_DOTS = 45
 
 function niceStep(raw: number) {
   if (!(raw > 0)) return 1
@@ -48,7 +65,7 @@ function niceStep(raw: number) {
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * pow
 }
 
-function yDomain(values: number[], zeroBased: boolean) {
+function yDomain(values: number[], zeroBased: boolean, tight = false) {
   const min = zeroBased ? 0 : Math.min(...values)
   const max = Math.max(...values)
   if (zeroBased) {
@@ -59,7 +76,8 @@ function yDomain(values: number[], zeroBased: boolean) {
     for (let t = 0; t <= top + 1e-9; t += step) ticks.push(Math.round(t * 1000) / 1000)
     return { lo: 0, hi: top, ticks }
   }
-  const pad = Math.max((max - min) * 0.15, Math.abs(max) * 0.02, 0.5)
+  // Мини-график низкий: запас меньше, иначе линия кажется плоской
+  const pad = tight ? Math.max((max - min) * 0.05, 0.25) : Math.max((max - min) * 0.15, Math.abs(max) * 0.02, 0.5)
   const lo = min - pad
   const hi = max + pad
   const step = niceStep((hi - lo) / 4)
@@ -67,6 +85,8 @@ function yDomain(values: number[], zeroBased: boolean) {
   for (let t = Math.ceil(lo / step) * step; t <= hi + 1e-9; t += step) ticks.push(Math.round(t * 1000) / 1000)
   return { lo, hi, ticks }
 }
+
+const NO_POINTS: ChartPoint[] = []
 
 export function Chart({
   points,
@@ -82,6 +102,11 @@ export function Chart({
   maxGapDays,
   emptyText = 'За этот период данных нет',
   singleText = 'Одна запись за период — для линии нужно хотя бы две',
+  timed,
+  backdrop = NO_POINTS,
+  dots = 'auto',
+  readoutLabel,
+  compact,
 }: ChartProps) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -101,7 +126,7 @@ export function Chart({
 
   if (points.length === 0) {
     return (
-      <div className="chart" ref={wrapRef}>
+      <div className={`chart${compact ? ' chart--compact' : ''}`} ref={wrapRef}>
         <div className="chart__empty muted">{emptyText}</div>
       </div>
     )
@@ -110,25 +135,28 @@ export function Chart({
   const bar = type === 'bar'
   // Значения за период (неделю): точка и столбик стоят посередине периода
   const bucketed = bar || bucketDays > 1
-  const innerW = Math.max(width - PAD.left - PAD.right, 1)
-  const innerH = HEIGHT - PAD.top - PAD.bottom
-  const { lo, hi, ticks } = yDomain(points.map((p) => p.value), bar)
+  const pad = compact ? COMPACT_PAD : PAD
+  const height = compact ? COMPACT_HEIGHT : HEIGHT
+  const innerW = Math.max(width - pad.left - pad.right, 1)
+  const innerH = height - pad.top - pad.bottom
+  const { lo, hi, ticks } = yDomain([...points, ...backdrop].map((p) => p.value), bar, compact)
   // Для значений за период домен включает весь последний период
-  const endDay = bucketed ? toDay + bucketDays : toDay
+  const endDay = bucketed ? toDay + bucketDays : timed ? toDay + 1 : toDay
   const span = Math.max(endDay - fromDay, 1)
-  const x = (day: number) => PAD.left + ((day - fromDay) / span) * innerW
-  const y = (v: number) => PAD.top + (1 - (v - lo) / (hi - lo || 1)) * innerH
+  const x = (day: number) => pad.left + ((day - fromDay) / span) * innerW
+  const y = (v: number) => pad.top + (1 - (v - lo) / (hi - lo || 1)) * innerH
   const center = (p: ChartPoint) => (bucketed ? x(p.day + bucketDays / 2) : x(p.day))
 
   const gap = maxGapDays ?? Infinity
   const path = points
     .map((p, i) => `${i === 0 || p.day - points[i - 1].day > gap ? 'M' : 'L'}${center(p).toFixed(1)},${y(p.value).toFixed(1)}`)
     .join(' ')
-  const showDots = points.length <= 45
+  const showDots = dots === 'always' || (dots === 'auto' && points.length <= MAX_AUTO_DOTS)
+  const dense = points.length > MAX_AUTO_DOTS
   const last = points[points.length - 1]
   const shown = active !== null ? points[active] : null
   const barW = Math.max(Math.min((bucketDays / span) * innerW * 0.7, 28), 2)
-  const pointDate = formatPointDate ?? ((p: ChartPoint) => formatDayShort(p.key, true))
+  const pointDate = formatPointDate ?? ((p: ChartPoint) => p.dateLabel ?? formatDayShort(p.key, true))
 
   const onMove = (e: PointerEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
@@ -149,8 +177,21 @@ export function Chart({
   const values = points.map((p) => p.value)
   const label =
     points.length === 1
-      ? `${title}: одна запись, ${formatValue(last.value)}`
+      ? `${title}: одна точка, ${formatValue(last.value)}`
       : `${title}: ${points.length} ${bar ? plural(points.length, 'столбик', 'столбика', 'столбиков') : plural(points.length, 'точка', 'точки', 'точек')}, сначала ${formatValue(points[0].value)}, в конце ${formatValue(last.value)}, от ${formatValue(Math.min(...values))} до ${formatValue(Math.max(...values))}`
+
+  if (compact) {
+    return (
+      <div className="chart chart--compact" ref={wrapRef}>
+        {width > 0 && (
+          <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
+            {points.length > 1 && <path d={path} className="chart__line" />}
+            <circle cx={center(last)} cy={y(last.value)} r={3.5} className="chart__dot" />
+          </svg>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="chart" ref={wrapRef}>
@@ -167,13 +208,13 @@ export function Chart({
         >
           {ticks.map((t) => (
             <g key={t}>
-              <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} className="chart__grid" />
-              <text x={PAD.left - 8} y={y(t)} className="chart__axis" textAnchor="end" dominantBaseline="middle">
+              <line x1={pad.left} x2={width - pad.right} y1={y(t)} y2={y(t)} className="chart__grid" />
+              <text x={pad.left - 8} y={y(t)} className="chart__axis" textAnchor="end" dominantBaseline="middle">
                 {formatTick(t)}
               </text>
             </g>
           ))}
-          <text x={PAD.left} y={HEIGHT - 6} className="chart__axis" textAnchor="start">
+          <text x={pad.left} y={HEIGHT - 6} className="chart__axis" textAnchor="start">
             {formatDayShort(dayKeyFromNumber(fromDay), withYear)}
           </text>
           {innerW > 260 && (
@@ -181,7 +222,7 @@ export function Chart({
               {formatDayShort(dayKeyFromNumber(midDay), withYear)}
             </text>
           )}
-          <text x={width - PAD.right} y={HEIGHT - 6} className="chart__axis" textAnchor="end">
+          <text x={width - pad.right} y={HEIGHT - 6} className="chart__axis" textAnchor="end">
             {formatDayShort(dayKeyFromNumber(toDay), withYear)}
           </text>
 
@@ -202,16 +243,25 @@ export function Chart({
             })
           ) : (
             <>
+              {backdrop.map((p) => (
+                <circle key={p.id ?? p.key} cx={center(p)} cy={y(p.value)} r={2.5} className="chart__dot-pale" />
+              ))}
               {points.length > 1 && <path d={path} className="chart__line" />}
               {(showDots ? points : [last]).map((p) => (
-                <circle key={p.key} cx={center(p)} cy={y(p.value)} r={points.length === 1 ? 4.5 : 3} className="chart__dot" />
+                <circle
+                  key={p.id ?? p.key}
+                  cx={center(p)}
+                  cy={y(p.value)}
+                  r={points.length === 1 ? 4.5 : dense && showDots ? 2 : 3}
+                  className={`chart__dot${dense && showDots ? ' chart__dot--small' : ''}`}
+                />
               ))}
             </>
           )}
 
           {shown && (
             <g className="chart__focus">
-              <line x1={center(shown)} x2={center(shown)} y1={PAD.top} y2={HEIGHT - PAD.bottom} />
+              <line x1={center(shown)} x2={center(shown)} y1={pad.top} y2={HEIGHT - pad.bottom} />
               {!bar && <circle cx={center(shown)} cy={y(shown.value)} r={5} />}
             </g>
           )}
@@ -220,7 +270,8 @@ export function Chart({
       <p className="chart__readout num" aria-live="polite">
         {shown ? (
           <>
-            {pointDate(shown)}: <b>{formatValue(shown.value)}</b>
+            {pointDate(shown)}
+            {readoutLabel ? `, ${readoutLabel}` : ''}: <b>{formatValue(shown.value)}</b>
           </>
         ) : points.length === 1 && !bar ? (
           singleText

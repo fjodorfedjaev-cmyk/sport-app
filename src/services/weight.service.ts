@@ -30,16 +30,35 @@ export async function listWeights(): Promise<WeightEntry[]> {
   }
 }
 
-/** Последнее взвешивание (или null). */
-export async function getLatestWeight(): Promise<WeightEntry | null> {
-  return getWeightAtOrBefore(null)
+/**
+ * Взвешивания с указанного момента плюс последнее до него (точка отсчёта для «изменения за период»).
+ * Новые сверху.
+ */
+export async function listWeightsWithBaseline(sinceIso: string): Promise<WeightEntry[]> {
+  const [recent, baseline] = await Promise.all([
+    supabase
+      .from('weight_entries')
+      .select(COLUMNS)
+      .gt('measured_at', sinceIso)
+      .order('measured_at', { ascending: false })
+      .order('created_at', { ascending: false }),
+    getWeightAtOrBefore(sinceIso),
+  ])
+  if (recent.error) throw toAppError(recent.error)
+  const rows = ((recent.data ?? []) as WeightEntry[]).map(normalize)
+  return baseline ? [...rows, baseline] : rows
 }
 
 /** Последнее взвешивание не позже указанного момента. */
-export async function getWeightAtOrBefore(iso: string | null): Promise<WeightEntry | null> {
-  let q = supabase.from('weight_entries').select(COLUMNS)
-  if (iso) q = q.lte('measured_at', iso)
-  const { data, error } = await q.order('measured_at', { ascending: false }).order('created_at', { ascending: false }).limit(1).maybeSingle()
+async function getWeightAtOrBefore(iso: string): Promise<WeightEntry | null> {
+  const { data, error } = await supabase
+    .from('weight_entries')
+    .select(COLUMNS)
+    .lte('measured_at', iso)
+    .order('measured_at', { ascending: false })
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
   if (error) throw toAppError(error)
   return data ? normalize(data as WeightEntry) : null
 }

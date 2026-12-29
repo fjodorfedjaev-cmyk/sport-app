@@ -4,7 +4,7 @@ import { useAccount } from '@/app/providers/AuthProvider'
 import { Button, Card, EmptyState, ErrorState, Segmented, Skeleton } from '@/components/ui'
 import { WeightChart } from '@/features/body/WeightChart'
 import { WeightFormModal } from '@/features/body/WeightFormModal'
-import { changeFromList, dailyAverages, groupByDay, type WeightChange } from '@/features/body/weightStats'
+import { changeFromList, groupByDay, type WeightChange } from '@/features/body/weightStats'
 import { useAsync } from '@/hooks/useAsync'
 import { useDataChange } from '@/lib/dataEvents'
 import { dayKey, dayNumber, formatDayLabel, formatDayTime, formatTime, todayKey } from '@/lib/dates'
@@ -57,7 +57,7 @@ export default function WeightTab() {
     <div className="body-tab">
       {error && <ErrorState message={error} onRetry={() => void reload()} />}
       <Summary entries={data} unit={settings.weight_unit} timeZone={profile.timezone} hour12={settings.time_format === '12h'} onAdd={openAdd} />
-      <ChartCard entries={data} unit={settings.weight_unit} timeZone={profile.timezone} />
+      <ChartCard entries={data} unit={settings.weight_unit} timeZone={profile.timezone} hour12={settings.time_format === '12h'} />
       <History entries={data} unit={settings.weight_unit} timeZone={profile.timezone} hour12={settings.time_format === '12h'} onOpen={openEdit} />
       {modal}
     </div>
@@ -121,18 +121,14 @@ function ChangeStat({ label, change, unit }: { label: string; change: WeightChan
   )
 }
 
-function ChartCard({ entries, unit, timeZone }: ViewProps) {
+function ChartCard({ entries, unit, timeZone, hour12 }: ViewProps & { hour12: boolean }) {
   const [period, setPeriod] = useState<Period>('30')
   const days = Number(period)
   const today = dayNumber(todayKey(timeZone))
   const fromDay = today - (days - 1)
-  const points = useMemo(
-    () => dailyAverages(entries, timeZone, fromDay).map((p) => ({ day: p.day, key: p.key, value: weightFromKg(p.avgKg, unit) })),
-    [entries, timeZone, fromDay, unit],
-  )
   return (
     <Card title="Динамика" className="chart-card" action={<Segmented label="Период графика" hideLabel value={period} onChange={setPeriod} options={PERIODS} />}>
-      <WeightChart points={points} fromDay={fromDay} toDay={today} unit={UNIT_LABEL.weight[unit]} withYear={days > 90} />
+      <WeightChart entries={entries} fromDay={fromDay} toDay={today} unit={unit} timeZone={timeZone} hour12={hour12} withYear={days > 90} />
     </Card>
   )
 }

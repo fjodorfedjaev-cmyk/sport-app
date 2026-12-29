@@ -10,7 +10,7 @@ import { useDataChange } from '@/lib/dataEvents'
 import { dayStartIso, formatDayLabel, startOfWeekKey, todayKey } from '@/lib/dates'
 import { plural } from '@/lib/format'
 import { countCompletedSince, getNextPlanned, listRecentWorkouts } from '@/services/workouts.service'
-import { LOADING_VALUE, MetricShell, RetryHint } from './weightCards'
+import { LOADING_VALUE, MetricShell, RetryHint } from './MetricShell'
 
 // Карточки главной про тренировки. Каждая загружает свои данные сама.
 

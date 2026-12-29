@@ -60,6 +60,12 @@ export function dayNumber(key: string): number {
   return Math.round(Date.UTC(y, m - 1, d) / DAY_MS)
 }
 
+/** Место момента на шкале дней: номер дня + доля суток (в поясе пользователя). */
+export function dayPosition(iso: string, timeZone: string): number {
+  const w = wallTime(new Date(iso), timeZone)
+  return dayNumber(`${w.year}-${pad(w.month)}-${pad(w.day)}`) + (w.hour * 60 + w.minute) / 1440
+}
+
 export function dayKeyFromNumber(n: number): string {
   const d = new Date(n * DAY_MS)
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`

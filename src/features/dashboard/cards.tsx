@@ -1,10 +1,10 @@
 import type { ComponentType } from 'react'
 import type { IconType } from 'react-icons'
-import { LuCalendarClock, LuDumbbell, LuHistory, LuMedal, LuScale, LuSparkles, LuTarget, LuTrendingUp } from 'react-icons/lu'
+import { LuCalendarClock, LuDumbbell, LuHistory, LuMedal, LuScale, LuSparkles, LuTarget } from 'react-icons/lu'
 import { ActiveGoalsCard } from './goalCards'
 import { RecentRecordsCard } from './recordCards'
 import { WeeklyReviewCard } from './reviewCard'
-import { CurrentWeightCard, WeightChangeCard } from './weightCards'
+import { WeightCard } from './weightCard'
 import { NextWorkoutCard, RecentWorkoutsCard, WeeklyWorkoutsCard } from './workoutCards'
 
 // Реестр карточек главной страницы.
@@ -23,8 +23,7 @@ export interface DashboardCardDef {
 }
 
 export const DASHBOARD_CARDS: DashboardCardDef[] = [
-  { id: 'current_weight', title: 'Текущий вес', icon: LuScale, size: 'metric', component: CurrentWeightCard },
-  { id: 'weight_change', title: 'Изменение веса', icon: LuTrendingUp, size: 'metric', component: WeightChangeCard },
+  { id: 'weight', title: 'Вес', icon: LuScale, size: 'wide', component: WeightCard },
   { id: 'weekly_workouts', title: 'Тренировок за неделю', icon: LuDumbbell, size: 'metric', component: WeeklyWorkoutsCard },
   { id: 'active_goals', title: 'Активные цели', icon: LuTarget, size: 'wide', component: ActiveGoalsCard },
   { id: 'next_workout', title: 'Следующая тренировка', icon: LuCalendarClock, size: 'wide', component: NextWorkoutCard },

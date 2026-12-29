@@ -871,6 +871,14 @@ begin
   select (h.sets->0->>'incline_pct')::numeric = 6 into ok from public.exercise_sessions(ex_b, null) h;
   r := r || (case when ok then 'OK' else 'FAIL' end || '|exercise_sessions returns own incline|' || coalesce(ok::text, 'null'));
 
+  -- Б и настройки главной (карточка «Вес»)
+  update public.user_settings set dashboard_cards = '[{"id":"weight","visible":false}]' where user_id = ua;
+  get diagnostics n = row_count;
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot change A dashboard cards|rows=' || n);
+  update public.user_settings set dashboard_cards = '[{"id":"weekly_workouts","visible":true},{"id":"weight","visible":false}]' where user_id = ub;
+  get diagnostics n = row_count;
+  r := r || (case when n = 1 then 'OK' else 'FAIL' end || '|B can save own dashboard with weight card|rows=' || n);
+
   -- Б и цели
   select count(*) into n from public.goals where user_id = ua;
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|B cannot read A goals|rows=' || n);
@@ -1429,6 +1437,9 @@ begin
   r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|cascade delete cleans weekly reviews|left=' || n);
   select count(*) into n from public.exercises where user_id is null;
   r := r || (case when n >= 40 then 'OK' else 'FAIL' end || '|system exercises survive user deletion|count=' || n);
+  select count(*) into n from public.user_settings
+    where dashboard_cards @> '[{"id":"current_weight"}]' or dashboard_cards @> '[{"id":"weight_change"}]';
+  r := r || (case when n = 0 then 'OK' else 'FAIL' end || '|no old weight cards in saved dashboards|rows=' || n);
   insert into t_results(check_name, ok, detail)
   select split_part(x, '|', 2), split_part(x, '|', 1) = 'OK', split_part(x, '|', 3) from unnest(r) as x;
 end $$;

@@ -5,12 +5,16 @@
 }
 
 html {
+  /* Только прокрутка: без увеличения двумя пальцами */
+  touch-action: pan-x pan-y;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   background: var(--c-bg);
 }
 
 body {
+  /* Без увеличения двойным касанием */
+  touch-action: manipulation;
   margin: 0;
   min-height: 100dvh;
   background: var(--c-bg);

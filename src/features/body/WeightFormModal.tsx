@@ -105,7 +105,6 @@ function WeightForm({ onClose, entry }: { onClose: () => void; entry: WeightEntr
           label="Вес"
           inputMode="decimal"
           autoComplete="off"
-          placeholder={unit === 'kg' ? 'например, 82,4' : 'например, 181,6'}
           value={weight}
           onChange={(e) => setWeight(e.target.value)}
           suffix={UNIT_LABEL.weight[unit]}
