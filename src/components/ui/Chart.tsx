@@ -54,7 +54,7 @@ export interface ChartProps {
 
 const HEIGHT = 200
 const PAD = { top: 16, right: 14, bottom: 26, left: 44 }
-const COMPACT_HEIGHT = 56
+const COMPACT_HEIGHT = 44
 const COMPACT_PAD = { top: 6, right: 5, bottom: 6, left: 5 }
 const MAX_AUTO_DOTS = 45
 
