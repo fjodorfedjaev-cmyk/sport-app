@@ -283,18 +283,22 @@
   color: var(--c-text-2);
 }
 .weight-card__change dd {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
   margin: 0;
   font-size: var(--fs-sm);
   font-weight: 700;
-  color: var(--c-text-2);
 }
-.weight-card__change dd.is-good {
+/* Изменение веса: цвет по смыслу относительно цели */
+.weight-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+.weight-change.is-good {
   color: var(--c-accent);
 }
-.weight-card__change dd.is-bad {
+.weight-change.is-bad {
   color: var(--c-danger);
 }
 
@@ -621,11 +625,6 @@
   font-size: var(--fs-lg);
   font-weight: 700;
   white-space: nowrap;
-}
-.change-stat__value.is-empty {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--c-text-3);
 }
 @media (min-width: 768px) {
   .weight-summary {

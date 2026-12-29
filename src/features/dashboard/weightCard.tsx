@@ -1,22 +1,23 @@
 import { useMemo, useState } from 'react'
-import { LuArrowDown, LuArrowUp, LuPlus, LuScale } from 'react-icons/lu'
+import { LuPlus, LuScale } from 'react-icons/lu'
 import { Link } from '@/app/router'
 import { useAccount } from '@/app/providers/AuthProvider'
 import { Button, Card, Chart, ErrorState, Skeleton } from '@/components/ui'
+import { WeightChangeValue } from '@/features/body/WeightChangeValue'
 import { WeightFormModal } from '@/features/body/WeightFormModal'
-import { MOVING_AVERAGE_DAYS, changeFromList, changeTone, movingAverage, periodStartIso, type WeightChange } from '@/features/body/weightStats'
-import { useGoals } from '@/features/goals/GoalsContext'
+import { movingAverage, periodStartIso } from '@/features/body/weightStats'
 import { useAsync } from '@/hooks/useAsync'
 import { useDataChange } from '@/lib/dataEvents'
 import { dayNumber, formatDayTime, todayKey } from '@/lib/dates'
 import { formatNumber } from '@/lib/format'
 import { UNIT_LABEL, weightFromKg } from '@/lib/units'
+import { WEIGHT_CHANGE_DAYS } from '@/lib/weightChange'
 import { listWeightsWithBaseline } from '@/services/weight.service'
-import type { WeightEntry, WeightUnit } from '@/types/models'
+import type { WeightEntry } from '@/types/models'
 
 const CHART_DAYS = 30
-// С запасом: среднему за 7 дней в начале графика нужны взвешивания и до него
-const LOAD_DAYS = CHART_DAYS + MOVING_AVERAGE_DAYS
+// Хватает и на изменение за 30 дней, и на среднее в начале графика; ещё день — чтобы первый день вошёл целиком
+const LOAD_DAYS = WEIGHT_CHANGE_DAYS + 1
 
 /** Карточка «Вес» (во всю ширину): текущий вес, мини-график среднего за 30 дней, изменения за 7 и 30 дней. */
 export function WeightCard() {
@@ -69,11 +70,9 @@ export function WeightCard() {
 
 function WeightBody({ entries }: { entries: WeightEntry[] }) {
   const { settings, profile } = useAccount()
-  const { goals } = useGoals()
   const unit = settings.weight_unit
   const timeZone = profile.timezone
   const latest = entries[0]
-  const targetKg = goals?.find((g) => g.status === 'active' && g.type === 'body_weight')?.target_value ?? null
 
   const today = dayNumber(todayKey(timeZone))
   const fromDay = today - (CHART_DAYS - 1)
@@ -100,38 +99,15 @@ function WeightBody({ entries }: { entries: WeightEntry[] }) {
         />
       </div>
       <dl className="weight-card__changes">
-        {[7, 30].map((days) => {
-          const change = changeFromList(entries, days)
-          return <ChangeRow key={days} label={`за ${days} дней`} change={change} tone={changeTone(change, latest.weight_kg, targetKg)} unit={unit} />
-        })}
+        {([7, 30] as const).map((days) => (
+          <div key={days} className="weight-card__change">
+            <dt>за {days} дней</dt>
+            <dd>
+              <WeightChangeValue entries={entries} period={days} />
+            </dd>
+          </div>
+        ))}
       </dl>
     </>
-  )
-}
-
-interface ChangeRowProps {
-  label: string
-  change: WeightChange
-  tone: 'good' | 'bad' | 'none'
-  unit: WeightUnit
-}
-
-function ChangeRow({ label, change, tone, unit }: ChangeRowProps) {
-  const diff = change.status === 'ok' ? Math.round(weightFromKg(change.diffKg, unit) * 10) / 10 : null
-  const Arrow = diff && diff > 0 ? LuArrowUp : LuArrowDown
-  return (
-    <div className="weight-card__change">
-      <dt>{label}</dt>
-      <dd className={`num${diff && tone !== 'none' ? ` is-${tone}` : ''}`}>
-        {diff === null ? (
-          <span aria-label="мало данных">—</span>
-        ) : (
-          <>
-            {diff !== 0 && <Arrow size={15} role="img" aria-label={diff > 0 ? 'больше на' : 'меньше на'} />}
-            {formatNumber(Math.abs(diff), 1)} {UNIT_LABEL.weight[unit]}
-          </>
-        )}
-      </dd>
-    </div>
   )
 }

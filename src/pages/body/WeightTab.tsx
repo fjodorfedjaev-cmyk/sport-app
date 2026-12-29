@@ -3,12 +3,13 @@ import { LuPlus, LuScale } from 'react-icons/lu'
 import { useAccount } from '@/app/providers/AuthProvider'
 import { Button, Card, EmptyState, ErrorState, Segmented, Skeleton } from '@/components/ui'
 import { WeightChart } from '@/features/body/WeightChart'
+import { WeightChangeValue } from '@/features/body/WeightChangeValue'
 import { WeightFormModal } from '@/features/body/WeightFormModal'
-import { changeFromList, groupByDay, type WeightChange } from '@/features/body/weightStats'
+import { groupByDay } from '@/features/body/weightStats'
 import { useAsync } from '@/hooks/useAsync'
 import { useDataChange } from '@/lib/dataEvents'
 import { dayKey, dayNumber, formatDayLabel, formatDayTime, formatTime, todayKey } from '@/lib/dates'
-import { formatNumber, formatSigned } from '@/lib/format'
+import { formatNumber } from '@/lib/format'
 import { UNIT_LABEL, weightFromKg } from '@/lib/units'
 import { listWeights } from '@/services/weight.service'
 import type { WeightEntry, WeightUnit } from '@/types/models'
@@ -83,8 +84,6 @@ interface ViewProps {
 
 function Summary({ entries, unit, timeZone, hour12, onAdd }: ViewProps & { hour12: boolean; onAdd: () => void }) {
   const latest = entries[0]
-  const week = changeFromList(entries, 7)
-  const month = changeFromList(entries, 30)
   return (
     <Card className="weight-summary">
       <div className="weight-summary__main">
@@ -96,28 +95,19 @@ function Summary({ entries, unit, timeZone, hour12, onAdd }: ViewProps & { hour1
         <span className="weight-summary__date muted">{formatDayTime(latest.measured_at, timeZone, hour12)}</span>
       </div>
       <div className="weight-summary__changes">
-        <ChangeStat label="За 7 дней" change={week} unit={unit} />
-        <ChangeStat label="За 30 дней" change={month} unit={unit} />
+        {([7, 30] as const).map((days) => (
+          <div key={days} className="change-stat">
+            <span className="change-stat__label">За {days} дней</span>
+            <span className="change-stat__value">
+              <WeightChangeValue entries={entries} period={days} />
+            </span>
+          </div>
+        ))}
       </div>
       <Button icon={<LuPlus size={18} />} onClick={onAdd} className="weight-summary__add">
         Добавить взвешивание
       </Button>
     </Card>
-  )
-}
-
-function ChangeStat({ label, change, unit }: { label: string; change: WeightChange; unit: WeightUnit }) {
-  return (
-    <div className="change-stat">
-      <span className="change-stat__label">{label}</span>
-      {change.status === 'ok' ? (
-        <span className="change-stat__value num">
-          {formatSigned(weightFromKg(change.diffKg, unit))} {UNIT_LABEL.weight[unit]}
-        </span>
-      ) : (
-        <span className="change-stat__value is-empty">мало данных</span>
-      )}
-    </div>
   )
 }
 

@@ -5,29 +5,8 @@ import type { WeightEntry } from '@/types/models'
 
 const DAY_MS = 86_400_000
 
-export type WeightChange = { status: 'ok'; diffKg: number; baseline: WeightEntry } | { status: 'insufficient' }
-
-/**
- * Изменение за период: последняя запись минус последняя запись на начало периода.
- * Если в периоде нет свежего взвешивания или нет записи до его начала — «мало данных».
- */
-export function computeChange(latest: WeightEntry | null, baseline: WeightEntry | null, days: number, now = Date.now()): WeightChange {
-  if (!latest || !baseline || latest.id === baseline.id) return { status: 'insufficient' }
-  const start = now - days * DAY_MS
-  if (new Date(latest.measured_at).getTime() <= start) return { status: 'insufficient' }
-  if (new Date(baseline.measured_at).getTime() > start) return { status: 'insufficient' }
-  return { status: 'ok', diffKg: latest.weight_kg - baseline.weight_kg, baseline }
-}
-
 export function periodStartIso(days: number, now = Date.now()) {
   return new Date(now - days * DAY_MS).toISOString()
-}
-
-/** То же по полному списку (новые сверху). */
-export function changeFromList(entries: WeightEntry[], days: number, now = Date.now()): WeightChange {
-  const start = now - days * DAY_MS
-  const baseline = entries.find((e) => new Date(e.measured_at).getTime() <= start) ?? null
-  return computeChange(entries[0] ?? null, baseline, days, now)
 }
 
 export interface DayPoint {
@@ -78,17 +57,6 @@ export function movingAverage(entries: WeightEntry[], timeZone: string, fromDay:
     if (count) out.push({ key: dayKeyFromNumber(day), day, avgKg: sum / count, count })
   }
   return out
-}
-
-/**
- * Изменение относительно цели: good — ближе к цели, bad — дальше, none — без оценки.
- * Значения — в килограммах.
- */
-export function changeTone(change: WeightChange, latestKg: number, targetKg: number | null): 'good' | 'bad' | 'none' {
-  if (change.status !== 'ok' || targetKg === null) return 'none'
-  const closer = Math.abs(change.baseline.weight_kg - targetKg) - Math.abs(latestKg - targetKg)
-  if (Math.abs(closer) < 0.005) return 'none'
-  return closer > 0 ? 'good' : 'bad'
 }
 
 export interface DayGroup<T> {
